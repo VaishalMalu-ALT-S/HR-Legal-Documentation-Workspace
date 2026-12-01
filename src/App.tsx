@@ -83,7 +83,7 @@ export function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden bg-[#F4F6F9] text-[#0F172A] font-sans antialiased select-none">
+    <div className="h-[100dvh] w-full flex overflow-hidden bg-[#F4F6F9] text-[#0F172A] font-sans antialiased select-none pb-14 md:pb-0">
       {/* Left Vertical Navigation Rail (Navy #162A45) */}
       <Sidebar
         currentTab={currentTab}

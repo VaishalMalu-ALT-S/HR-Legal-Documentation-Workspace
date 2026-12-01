@@ -128,7 +128,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
         </div>
 
         {/* Right Side: Auth Form */}
-        <div className="w-full lg:w-[55%] p-8 sm:p-11 flex flex-col justify-between bg-white relative">
+        <div className="w-full lg:w-[55%] p-6 sm:p-11 flex flex-col justify-between bg-white relative">
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <img src="/altslogo.png" alt="ALT-S Logo" className="h-7 object-contain" />
             <span className="h-4 w-px bg-slate-300" />
@@ -212,7 +212,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={() => { setEmail('hr@alt-s.com'); setPassword('admin123'); setError(''); }}
-                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-1 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <HumanUserIcon size={14} className="text-slate-400 shrink-0" />
@@ -226,7 +226,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={() => { setEmail('siva@alt-s.com'); setPassword('admin123'); setError(''); }}
-                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-1 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <HumanUserIcon size={14} className="text-slate-400 shrink-0" />
@@ -240,7 +240,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={() => { setEmail('uma@alt-s.com'); setPassword('admin123'); setError(''); }}
-                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-md text-xs bg-white hover:bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-1 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <HumanUserIcon size={14} className="text-slate-400 shrink-0" />

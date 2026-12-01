@@ -73,10 +73,10 @@ export const Header: React.FC<HeaderProps> = ({
   const roleInfo = getRoleBadge(currentRole);
 
   return (
-    <header className="h-14 bg-white border-b border-slate-200 px-5 flex items-center justify-between shrink-0 select-none z-40 relative font-sans">
+    <header className="h-14 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 select-none z-40 relative font-sans">
       {/* Left Section: Page Heading & Subtitle */}
       <div className="flex flex-col justify-center min-w-0">
-        <h1 className="text-base font-semibold text-slate-900 tracking-tight truncate">
+        <h1 className="text-sm sm:text-base font-semibold text-slate-900 tracking-tight truncate">
           {activeTab === 'overview' && 'Workspace Overview'}
           {activeTab === 'signature' && 'Document Signing Studio'}
           {activeTab === 'builder' && 'Corporate Letterhead Editor'}
@@ -84,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
           {activeTab === 'approval' && (currentRole === 'hr' ? 'Signature Pipeline' : 'Signature Requests')}
           {activeTab === 'ledger' && 'Verification & Audit Ledger'}
         </h1>
-        <p className="text-[11px] text-slate-500 truncate">
+        <p className="hidden sm:block text-[11px] text-slate-500 truncate">
           {activeTab === 'overview' && 'Drafts, executive signature pipeline, and cryptographic verification'}
           {activeTab === 'signature' && 'Review, authorize, and stamp corporate documents'}
           {activeTab === 'builder' && 'Compose multi-page corporate letterhead documents'}
@@ -113,24 +113,26 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right Section: Primary Actions & Role Context */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {currentRole === 'hr' && (
           <Button
             onClick={onOpenCreate}
+            className="px-2.5 sm:px-3.5"
             title="Create or import a new document"
           >
             <PlusAddIcon size={14} />
-            <span>New Document</span>
+            <span className="hidden sm:inline">New Document</span>
           </Button>
         )}
 
         <Button
           onClick={() => onNavigate?.('ledger')}
           variant={activeTab === 'ledger' ? 'default' : 'secondary'}
+          className="hidden md:inline-flex"
           title="Open Verification & Audit Ledger"
         >
           <VerifiedShieldIcon size={14} className={activeTab === 'ledger' ? 'text-emerald-300' : 'text-slate-600'} />
-          <span className="hidden sm:inline">Verification Ledger</span>
+          <span className="hidden lg:inline">Verification Ledger</span>
         </Button>
 
         {/* Role Switcher Pill Dropdown */}

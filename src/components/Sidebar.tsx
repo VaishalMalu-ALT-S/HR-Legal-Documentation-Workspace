@@ -36,10 +36,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }`;
 
   return (
-    <aside
-      aria-label="Primary Workspace Navigation"
-      className="w-16 bg-[#0F233A] border-r border-slate-900/60 flex flex-col items-center justify-between py-4 shrink-0 select-none z-30 font-sans"
-    >
+    <>
+      {/* Desktop & Tablet Left Rail */}
+      <aside
+        aria-label="Primary Workspace Navigation"
+        className="hidden md:flex w-16 bg-[#0F233A] border-r border-slate-900/60 flex-col items-center justify-between py-4 shrink-0 select-none z-30 font-sans"
+      >
       {/* Top: Brand Emblem + Primary Studio Modules */}
       <div className="flex flex-col items-center w-full gap-4">
         <button
@@ -161,5 +163,93 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
     </aside>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 h-14 bg-[#0F233A] border-t border-slate-800 flex items-center justify-around px-1 z-50 select-none"
+      >
+        <button
+          type="button"
+          onClick={() => setCurrentTab('overview')}
+          aria-current={currentTab === 'overview' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+            currentTab === 'overview' ? 'text-white bg-white/15' : 'text-slate-300'
+          }`}
+        >
+          <img src="/altslogo.png" alt="Home" className="w-4 h-4 object-contain brightness-0 invert" />
+          <span>Home</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('signature')}
+          aria-current={currentTab === 'signature' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+            currentTab === 'signature' ? 'text-white bg-white/15' : 'text-slate-300'
+          }`}
+        >
+          <SigningPenIcon size={16} />
+          <span>Sign</span>
+        </button>
+
+        {currentRole === 'hr' && (
+          <button
+            type="button"
+            onClick={() => setCurrentTab('builder')}
+            aria-current={currentTab === 'builder' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+              currentTab === 'builder' ? 'text-white bg-white/15' : 'text-slate-300'
+            }`}
+          >
+            <LetterheadSheetMonoIcon size={16} />
+            <span>Editor</span>
+          </button>
+        )}
+
+        {currentRole === 'hr' && (
+          <button
+            type="button"
+            onClick={() => setCurrentTab('drafts')}
+            aria-current={currentTab === 'drafts' ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+              currentTab === 'drafts' ? 'text-white bg-white/15' : 'text-slate-300'
+            }`}
+          >
+            <DraftsFolioMonoIcon size={16} />
+            <span>Drafts</span>
+            {draftsCount > 0 && (
+              <span className="absolute top-0.5 right-1 min-w-[14px] h-3.5 px-1 rounded bg-amber-400 text-[#0F233A] text-[9px] font-bold tabular-nums flex items-center justify-center">
+                {draftsCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('approval')}
+          aria-current={currentTab === 'approval' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+            currentTab === 'approval' ? 'text-white bg-white/15' : 'text-slate-300'
+          }`}
+        >
+          <PipelineBadgeIcon size={16} />
+          <span>Pipeline</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('ledger')}
+          aria-current={currentTab === 'ledger' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium ${
+            currentTab === 'ledger' ? 'text-emerald-300 bg-white/15' : 'text-slate-300'
+          }`}
+        >
+          <VerifiedShieldIcon size={16} />
+          <span>Ledger</span>
+        </button>
+      </nav>
+    </>
   );
 };
