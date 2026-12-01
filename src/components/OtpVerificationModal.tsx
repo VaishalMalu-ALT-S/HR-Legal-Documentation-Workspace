@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ShieldCheck, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
+import {
+  CloseCrossIcon,
+  VerifiedShieldIcon,
+  SpinnerLoaderIcon,
+  AlertNoticeIcon,
+} from './icons/HumanIcons';
 
 interface OtpVerificationModalProps {
   isOpen: boolean;
@@ -71,17 +76,17 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150 border border-slate-200">
 
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-2 text-slate-800">
-            <ShieldCheck size={20} className="text-brand-900" />
+            <VerifiedShieldIcon size={20} className="text-brand-900" />
             <h3 className="font-bold text-sm">{title}</h3>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-md transition-colors">
-            <X size={18} />
+            <CloseCrossIcon size={18} />
           </button>
         </div>
 
@@ -99,7 +104,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
                 )}
                 {timeLeft === 0 && (
                   <p className="text-xs text-rose-600 mt-2 font-semibold flex items-center justify-center gap-1">
-                    <AlertCircle size={14} />
+                    <AlertNoticeIcon size={14} />
                     <span>OTP expired. Please generate a new one.</span>
                   </p>
                 )}
@@ -118,7 +123,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
             <div className="space-y-4">
               <p className="text-xs text-slate-600">{description}</p>
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
-                <Loader2 className="animate-spin mx-auto text-brand-900 mb-2" size={24} />
+                <SpinnerLoaderIcon className="animate-spin mx-auto text-brand-900 mb-2" size={24} />
                 <p className="text-xs text-slate-700 font-semibold">Generating Authorization OTP...</p>
               </div>
             </div>
@@ -141,7 +146,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
 
               {error && (
                 <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md px-3 py-2 flex items-center gap-2">
-                  <AlertCircle size={14} className="shrink-0" />
+                  <AlertNoticeIcon size={14} className="shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -167,7 +172,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
                 disabled={loading || otp.length < 6}
                 className="w-full py-2.5 rounded-md bg-brand-900 hover:bg-brand-800 disabled:opacity-50 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2"
               >
-                {loading ? <><Loader2 size={14} className="animate-spin" /> Verifying...</> : 'Verify & Unlock Signature'}
+                {loading ? <><SpinnerLoaderIcon size={14} className="animate-spin" /> Verifying...</> : 'Verify & Unlock Signature'}
               </button>
             </form>
           )}

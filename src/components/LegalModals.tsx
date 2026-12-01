@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { Shield, FileText, Lock, Eye, X } from 'lucide-react';
+import {
+  VerifiedShieldIcon,
+  DraftsFolioIcon,
+  PadlockIcon,
+  EyePreviewIcon,
+  CloseCrossIcon,
+} from './icons/HumanIcons';
 
 type LegalTab = 'privacy' | 'terms' | 'security' | 'cookies';
 
@@ -12,10 +18,10 @@ export const LegalModals: React.FC<LegalModalsProps> = ({ initialTab = 'privacy'
   const [activeTab, setActiveTab] = useState<LegalTab>(initialTab);
 
   const tabs: { id: LegalTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'privacy', label: 'Privacy Policy', icon: <Eye className="w-4 h-4" /> },
-    { id: 'terms', label: 'Terms of Service', icon: <FileText className="w-4 h-4" /> },
-    { id: 'security', label: 'Security Policy', icon: <Shield className="w-4 h-4" /> },
-    { id: 'cookies', label: 'Cookie Preferences', icon: <Lock className="w-4 h-4" /> }
+    { id: 'privacy', label: 'Privacy Policy', icon: <EyePreviewIcon className="w-4 h-4" /> },
+    { id: 'terms', label: 'Terms of Service', icon: <DraftsFolioIcon className="w-4 h-4" /> },
+    { id: 'security', label: 'Security Policy', icon: <VerifiedShieldIcon className="w-4 h-4" /> },
+    { id: 'cookies', label: 'Cookie Preferences', icon: <PadlockIcon className="w-4 h-4" /> }
   ];
 
   return (
@@ -26,7 +32,7 @@ export const LegalModals: React.FC<LegalModalsProps> = ({ initialTab = 'privacy'
         <div className="flex items-center justify-between p-4 md:p-6 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center shadow-sm">
-              <Shield className="w-5 h-5" />
+              <VerifiedShieldIcon className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900 leading-tight">Legal & Compliance</h2>
@@ -37,7 +43,7 @@ export const LegalModals: React.FC<LegalModalsProps> = ({ initialTab = 'privacy'
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <CloseCrossIcon className="w-5 h-5" />
           </button>
         </div>
 
@@ -102,11 +108,11 @@ export const LegalModals: React.FC<LegalModalsProps> = ({ initialTab = 'privacy'
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
                   <div className="p-4 border border-slate-200 rounded-xl bg-slate-50">
-                    <h5 className="font-bold text-slate-900 flex items-center gap-2 mb-2"><Lock className="w-4 h-4 text-emerald-600" /> At-Rest Encryption</h5>
+                    <h5 className="font-bold text-slate-900 flex items-center gap-2 mb-2"><PadlockIcon className="w-4 h-4 text-emerald-600" /> At-Rest Encryption</h5>
                     <p className="text-xs">All documents and signature metadata are encrypted using AES-256 before being stored in the database.</p>
                   </div>
                   <div className="p-4 border border-slate-200 rounded-xl bg-slate-50">
-                    <h5 className="font-bold text-slate-900 flex items-center gap-2 mb-2"><Shield className="w-4 h-4 text-blue-600" /> Audit Trails</h5>
+                    <h5 className="font-bold text-slate-900 flex items-center gap-2 mb-2"><VerifiedShieldIcon className="w-4 h-4 text-blue-600" /> Audit Trails</h5>
                     <p className="text-xs">Every view, edit, and signature event is logged immutably, ensuring complete traceability for compliance.</p>
                   </div>
                 </div>

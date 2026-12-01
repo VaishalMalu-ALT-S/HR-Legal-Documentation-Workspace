@@ -1,8 +1,16 @@
 import React, { useState, useCallback } from 'react';
-import { UploadCloud, FileText, ArrowLeft, Loader2, Send, Bookmark, Building2 } from 'lucide-react';
+import {
+  ImportTrayIcon,
+  DraftsFolioIcon,
+  ArrowLeftIcon,
+  SpinnerLoaderIcon,
+  SendDispatchIcon,
+  RibbonBookmarkIcon,
+} from './icons/HumanIcons';
 import * as mammoth from 'mammoth';
 import html2canvas from 'html2canvas';
 import { DatabaseService } from '../services/dbService';
+import { SupabaseStorageService } from '../services/supabaseStorage';
 import { DocumentCategory } from '../types';
 import { COMPANIES } from '../data/companies';
 
@@ -75,6 +83,10 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
     if (!file || pages.length === 0) return;
     try {
       setIsSaving(true);
+      const storedPages = await SupabaseStorageService.uploadPages(`draft-${Date.now()}`, pages);
+      const htmlPages = storedPages.map(
+        (url) => `<div class="uploaded-doc-page" contenteditable="false" style="width:100%;margin-bottom:8px;"><img src="${url}" alt="Uploaded Document Page" style="width:100%;height:auto;display:block;border-radius:4px;" /></div><p><br/></p>`
+      );
       const created = await DatabaseService.saveDraft({
         title: docTitle || file.name,
         category: 'other' as DocumentCategory,
@@ -86,10 +98,12 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
         templateVersionNumber: '1.0',
         status: 'draft',
         variableValues: {
-          uploadedImages: JSON.stringify(pages),
-          pages: JSON.stringify(pages),
+          uploadedImages: JSON.stringify(storedPages),
+          pages: JSON.stringify(htmlPages),
+          content: htmlPages.join('\n<!-- page-break -->\n'),
           isUploaded: 'true',
-          originalFileName: file.name
+          originalFileName: file.name,
+          storageUrl: storedPages[0]?.startsWith('http') ? storedPages[0] : ''
         },
         generatedAt: new Date().toISOString(),
         generatedBy: 'HR Admin'
@@ -125,6 +139,10 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
     }
 
     try {
+      const storedPages = await SupabaseStorageService.uploadPages(`doc-${Date.now()}`, pages);
+      const htmlPages = storedPages.map(
+        (url) => `<div class="uploaded-doc-page" contenteditable="false" style="width:100%;margin-bottom:8px;"><img src="${url}" alt="Uploaded Document Page" style="width:100%;height:auto;display:block;border-radius:4px;" /></div><p><br/></p>`
+      );
       const created = await DatabaseService.createDocument({
         title: docTitle || file.name,
         category: 'other' as DocumentCategory,
@@ -136,8 +154,12 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
         templateVersionNumber: '1.0',
         status: 'pending_approval',
         variableValues: {
-          uploadedImages: JSON.stringify(pages),
-          isUploaded: 'true'
+          uploadedImages: JSON.stringify(storedPages),
+          pages: JSON.stringify(htmlPages),
+          content: htmlPages.join('\n<!-- page-break -->\n'),
+          isUploaded: 'true',
+          originalFileName: file.name,
+          storageUrl: storedPages[0]?.startsWith('http') ? storedPages[0] : ''
         },
         generatedAt: new Date().toISOString(),
         generatedBy: 'HR Admin',
@@ -174,7 +196,7 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
             onClick={onSwitch}
             className="flex items-center space-x-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeftIcon size={16} />
             <span>Back to Templates</span>
           </button>
           <div className="h-4 w-px bg-slate-300" />
@@ -188,14 +210,14 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
               disabled={isSaving}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg font-bold shadow-xs transition-colors text-xs disabled:opacity-50"
             >
-              <Bookmark size={13} className="text-slate-500" />
+              <RibbonBookmarkIcon size={13} className="text-slate-500" />
               <span>{isSaving ? 'Saving...' : 'Save Draft'}</span>
             </button>
             <button
               onClick={handleSend}
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-sm transition-colors text-xs"
             >
-              <Send size={13} />
+              <SendDispatchIcon size={13} />
               <span>Request Signature</span>
             </button>
           </div>
@@ -232,7 +254,7 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
               <h3 className="text-base font-bold text-slate-800 mb-4">2. Upload File</h3>
               {!file ? (
                 <label className="border-2 border-dashed border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 rounded-xl p-10 flex flex-col items-center justify-center cursor-pointer transition-colors">
-                  <UploadCloud size={40} className="text-indigo-500 mb-4" />
+                  <ImportTrayIcon size={40} className="text-[#162A45] mb-4" />
                   <p className="text-sm font-bold text-slate-700">Click or drag file to upload</p>
                   <p className="text-xs text-slate-500 mt-1">Supports PDF, DOC, DOCX, TXT</p>
                   <input
@@ -248,7 +270,7 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
                 <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 p-4 rounded-lg">
                   <div className="flex items-center gap-3">
                     <div className="bg-emerald-100 p-2 rounded text-emerald-600">
-                      <FileText size={20} />
+                      <DraftsFolioIcon size={20} />
                     </div>
                     <div>
                       <p className="text-sm font-bold text-emerald-900">{file.name}</p>
@@ -314,7 +336,7 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
             <div className="flex-1 overflow-y-auto p-4 bg-slate-100/50">
               {isProcessing ? (
                 <div className="flex flex-col items-center justify-center text-slate-500 py-20">
-                  <Loader2 size={32} className="animate-spin text-indigo-500 mb-4" />
+                  <SpinnerLoaderIcon size={32} className="animate-spin text-indigo-500 mb-4" />
                   <p className="text-sm font-bold">Processing Document...</p>
                   <p className="text-xs mt-1">Converting pages for secure viewing</p>
                 </div>
@@ -326,7 +348,7 @@ export const DocumentUploader: React.FC<{ onSwitch: () => void; onSaveSuccess: (
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center text-slate-400 py-20">
-                  <FileText size={48} className="opacity-20 mb-4" />
+                  <DraftsFolioIcon size={48} className="opacity-25 mb-4" />
                   <p className="text-sm">No document uploaded yet</p>
                 </div>
               )}

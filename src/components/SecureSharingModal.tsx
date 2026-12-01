@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { Share2, Copy, Check, X, Lock } from 'lucide-react';
+import {
+  ShareLinkIcon,
+  CopyDocIcon,
+  CheckMarkIcon,
+  CloseCrossIcon,
+  PadlockIcon,
+} from './icons/HumanIcons';
 import { DatabaseService } from '../services/dbService';
 
 interface SecureSharingModalProps {
@@ -21,14 +27,14 @@ export const SecureSharingModal: React.FC<SecureSharingModalProps> = ({ document
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Share2 size={18} className="text-brand-900" />
+            <ShareLinkIcon size={18} className="text-brand-900" />
             <h3 className="text-base font-bold text-slate-900 font-heading">Secure Share Document</h3>
           </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-md"><X size={18} /></button>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-md"><CloseCrossIcon size={18} /></button>
         </div>
 
         <div className="space-y-4 text-xs">
@@ -74,7 +80,7 @@ export const SecureSharingModal: React.FC<SecureSharingModalProps> = ({ document
                 onClick={handleCopy}
                 className="px-3 py-2 bg-brand-900 hover:bg-brand-800 text-white rounded-md font-bold flex items-center gap-1.5 shrink-0"
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied ? <CheckMarkIcon size={14} /> : <CopyDocIcon size={14} />}
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
@@ -82,7 +88,7 @@ export const SecureSharingModal: React.FC<SecureSharingModalProps> = ({ document
         </div>
 
         <div className="pt-2 text-[10px] text-slate-400 text-center flex items-center justify-center gap-1">
-          <Lock size={12} className="text-slate-400" />
+          <PadlockIcon size={12} className="text-slate-400" />
           <span>Links are log-tracked and auto-expire based on access policy.</span>
         </div>
       </div>

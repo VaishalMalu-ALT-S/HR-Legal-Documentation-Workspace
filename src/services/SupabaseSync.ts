@@ -36,11 +36,26 @@ const mapDocToRow = (doc: SmartDocument) => {
   };
 };
 
+const isTestEnvironment = () =>
+  typeof process !== 'undefined' &&
+  (process.env?.NODE_ENV === 'test' || Boolean((process as any).env?.NODE_TEST_CONTEXT));
+
+const canSync = () => Boolean(isSupabaseConfigured && supabase && !isTestEnvironment());
+
+const safeJsonParse = <T>(raw: string | null, fallback: T): T => {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+};
+
 export class SupabaseSync {
   private static realtimeChannel: any = null;
 
   static async pushDocument(doc: SmartDocument) {
-    if (!isSupabaseConfigured) return;
+    if (!canSync()) return;
     try {
       const row = mapDocToRow(doc);
       const { error } = await supabase.from('documents').upsert(row);
@@ -110,7 +125,7 @@ export class SupabaseSync {
   }
 
   static async deleteDocument(docId: string) {
-    if (!isSupabaseConfigured) return;
+    if (!canSync()) return;
     try {
       const { error } = await supabase.from('documents').delete().eq('id', docId);
       if (error) console.error('Supabase delete error (documents):', error);
@@ -120,7 +135,7 @@ export class SupabaseSync {
   }
 
   static async pushEmployee(emp: Employee) {
-    if (!isSupabaseConfigured) return;
+    if (!canSync()) return;
     try {
       const { error } = await supabase.from('employees').upsert({
         id: emp.id,
@@ -138,7 +153,7 @@ export class SupabaseSync {
   }
 
   static async pushSignatureRequest(req: SignatureRequest) {
-    if (!isSupabaseConfigured) return;
+    if (!canSync()) return;
     try {
       const { error } = await supabase.from('signature_requests').upsert({
         id: req.id,
@@ -162,7 +177,7 @@ export class SupabaseSync {
   }
 
   static async pushAuditLog(log: AuditLog) {
-    if (!isSupabaseConfigured) return;
+    if (!canSync()) return;
     try {
       const { error } = await supabase.from('audit_logs').upsert({
         id: log.id,
@@ -182,15 +197,17 @@ export class SupabaseSync {
   }
 
   static async pullAllData() {
-    if (!isSupabaseConfigured) return null;
+    if (!canSync()) return null;
     try {
-      const [docs, emps, reqs, logs, sigs, auths] = await Promise.all([
+      const [docs, emps, reqs, logs, sigs, auths, workflows, steps] = await Promise.all([
         supabase.from('documents').select('*'),
         supabase.from('employees').select('*'),
         supabase.from('signature_requests').select('*'),
         supabase.from('audit_logs').select('*').order('timestamp', { ascending: false }).limit(200),
         supabase.from('document_signatures').select('*'),
-        supabase.from('document_authorizations').select('*')
+        supabase.from('document_authorizations').select('*'),
+        supabase.from('approval_workflows').select('*'),
+        supabase.from('approval_steps').select('*'),
       ]);
 
       return {
@@ -199,7 +216,9 @@ export class SupabaseSync {
         signatureRequests: reqs.data,
         auditLogs: logs.data,
         signatures: sigs.data,
-        authorizations: auths.data
+        authorizations: auths.data,
+        workflows: workflows.data,
+        steps: steps.data,
       };
     } catch (e) {
       console.error('Failed to pull data from Supabase', e);

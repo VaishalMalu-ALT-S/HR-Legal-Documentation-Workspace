@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Search, Plus, LogOut, Lock, CheckCircle2, ShieldCheck
-} from 'lucide-react';
+  SearchGlassIcon,
+  PlusAddIcon,
+  SignOutDoorIcon,
+  PadlockIcon,
+  PipelineBadgeIcon,
+  VerifiedShieldIcon,
+} from './icons/HumanIcons';
 
 import { RoleSwitcher } from './RoleSwitcher';
+import { Button } from './ui/button';
 import { UserRole } from '../types';
 
 interface HeaderProps {
@@ -28,6 +34,20 @@ export const Header: React.FC<HeaderProps> = ({
   const [searchValue, setSearchValue] = useState('');
   const [showAppSwitcher, setShowAppSwitcher] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && searchValue.trim()) {
@@ -53,67 +73,65 @@ export const Header: React.FC<HeaderProps> = ({
   const roleInfo = getRoleBadge(currentRole);
 
   return (
-    <header className="h-16 bg-[#F4F6F9] px-6 flex items-center justify-between shrink-0 select-none z-40 relative font-sans">
+    <header className="h-14 bg-white border-b border-slate-200 px-5 flex items-center justify-between shrink-0 select-none z-40 relative font-sans">
       {/* Left Section: Page Heading & Subtitle */}
-      <div className="flex flex-col justify-center">
-        <h1 className="text-xl md:text-2xl font-bold text-[#0F172A] tracking-tight">
+      <div className="flex flex-col justify-center min-w-0">
+        <h1 className="text-base font-semibold text-slate-900 tracking-tight truncate">
+          {activeTab === 'overview' && 'Workspace Overview'}
           {activeTab === 'signature' && 'Document Signing Studio'}
           {activeTab === 'builder' && 'Corporate Letterhead Editor'}
-          {activeTab === 'drafts' && 'HR Document Drafts'}
-          {activeTab === 'approval' && (currentRole === 'hr' ? 'Document Signature Pipeline' : 'Signature Requests')}
+          {activeTab === 'drafts' && 'Saved Drafts'}
+          {activeTab === 'approval' && (currentRole === 'hr' ? 'Signature Pipeline' : 'Signature Requests')}
+          {activeTab === 'ledger' && 'Verification & Audit Ledger'}
         </h1>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          {activeTab === 'signature' && 'Review, authorize, and cryptographically stamp corporate documents'}
-          {activeTab === 'builder' && 'Compose multi-page letterhead documents with official branding'}
-          {activeTab === 'drafts' && 'Safely stored work-in-progress legal documents and templates'}
-          {activeTab === 'approval' && 'Executive single-use OTP authorization and ledger tracking'}
+        <p className="text-[11px] text-slate-500 truncate">
+          {activeTab === 'overview' && 'Drafts, executive signature pipeline, and cryptographic verification'}
+          {activeTab === 'signature' && 'Review, authorize, and stamp corporate documents'}
+          {activeTab === 'builder' && 'Compose multi-page corporate letterhead documents'}
+          {activeTab === 'drafts' && 'Work-in-progress corporate letters and agreements'}
+          {activeTab === 'approval' && 'Single-use OTP authorization and signing queue'}
+          {activeTab === 'ledger' && 'SHA-256 integrity checks and chronological audit trail'}
         </p>
       </div>
 
-      {/* Center: Search Pill (Matching reference: filled gray, rounded-full, with ⌘K badge) */}
-      <div className="hidden md:flex items-center relative w-72 lg:w-96">
-        <Search size={15} className="absolute left-4 text-slate-400 pointer-events-none" />
+      {/* Center: Global Command Search */}
+      <div className="hidden md:flex items-center relative w-72 lg:w-88">
+        <SearchGlassIcon size={14} className="absolute left-3 text-slate-400 pointer-events-none" />
         <input
+          ref={searchInputRef}
           type="text"
-          placeholder="Search for data / people / documents..."
+          placeholder="Search documents, signers, or IDs..."
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
           onKeyDown={handleSearchKeyDown}
-          className="w-full pl-10 pr-12 py-2 text-xs bg-[#EEF2F6] hover:bg-[#E2E8F0]/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-full text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-inner"
+          aria-label="Search documents, signers, or IDs"
+          className="w-full h-8 pl-8 pr-12 text-xs bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-slate-400 rounded-md text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0F2942]/20"
         />
-        <div className="absolute right-3 px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 bg-white/80 border border-slate-200 pointer-events-none shadow-2xs">
-          ⌘ K
-        </div>
+        <kbd className="absolute right-2 px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 bg-white border border-slate-200 pointer-events-none">
+          ⌘K
+        </kbd>
       </div>
 
-      {/* Right Section: Action Controls, Role Switcher & Executive Profile */}
-      <div className="flex items-center gap-3">
-        {/* Quick New Document (HR Only) */}
+      {/* Right Section: Primary Actions & Role Context */}
+      <div className="flex items-center gap-2.5">
         {currentRole === 'hr' && (
-          <button
-            type="button"
+          <Button
             onClick={onOpenCreate}
-            className="h-9 px-4 bg-[#162A45] hover:bg-[#0F172A] text-white text-xs font-semibold rounded-full flex items-center gap-2 shadow-sm active:scale-98 transition-all cursor-pointer"
             title="Create or import a new document"
           >
-            <Plus size={14} className="stroke-[2.5]" />
+            <PlusAddIcon size={14} />
             <span>New Document</span>
-          </button>
+          </Button>
         )}
 
-        {/* Share / Verification Utility Button (matching reference share button with human ShieldCheck) */}
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab === 'signature') onNavigate?.('approval');
-            else onNavigate?.('signature');
-          }}
-          className="h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-full flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
-          title="Verify Document Integrity"
+        <Button
+          onClick={() => onNavigate?.('ledger')}
+          variant={activeTab === 'ledger' ? 'default' : 'secondary'}
+          title="Open Verification & Audit Ledger"
         >
-          <ShieldCheck size={14} className="text-slate-700" />
+          <VerifiedShieldIcon size={14} className={activeTab === 'ledger' ? 'text-emerald-300' : 'text-slate-600'} />
           <span className="hidden sm:inline">Verification Ledger</span>
-        </button>
+        </Button>
 
         {/* Role Switcher Pill Dropdown */}
         <div className="relative">
@@ -125,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-300 flex items-center justify-center text-white text-xs font-bold shadow-2xs hover:ring-2 hover:ring-slate-400 transition-all cursor-pointer"
+            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-300 flex items-center justify-center text-white text-xs font-bold shadow-sm hover:ring-2 hover:ring-slate-400 transition-all cursor-pointer"
             title={`${roleInfo.name} (${roleInfo.label})`}
           >
             {roleInfo.initials}
@@ -147,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="px-2 py-1.5 bg-slate-50 rounded-lg text-[11px] text-slate-600 flex items-center justify-between">
                   <span>Session Security</span>
                   <span className="font-semibold text-emerald-700 flex items-center gap-1">
-                    <CheckCircle2 size={12} /> Active
+                    <PipelineBadgeIcon size={13} /> Active
                   </span>
                 </div>
 
@@ -158,7 +176,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center justify-between transition-colors"
                   >
                     <span>Test Expire Session</span>
-                    <Lock size={13} className="text-slate-400" />
+                    <PadlockIcon size={13} className="text-slate-400" />
                   </button>
                 )}
 
@@ -168,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-rose-50 text-rose-700 font-semibold flex items-center justify-between transition-colors"
                 >
                   <span>Sign Out</span>
-                  <LogOut size={13} />
+                  <SignOutDoorIcon size={13} />
                 </button>
               </div>
             </div>

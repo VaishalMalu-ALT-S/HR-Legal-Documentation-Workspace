@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { DatabaseService } from '../services/dbService';
 import { UserRole } from '../types';
-import { Shield, UserCheck, Key, Eye, User, ChevronDown } from 'lucide-react';
+import {
+  HrPersonIcon,
+  ExecutiveDirectorIcon,
+  BoardDirectorIcon,
+  ChevronDownIcon,
+} from './icons/HumanIcons';
 
 interface RoleSwitcherProps {
   currentRole: UserRole;
@@ -9,9 +14,9 @@ interface RoleSwitcherProps {
 }
 
 const roles: { role: UserRole; label: string; desc: string; icon: React.ComponentType<{ size?: number; className?: string }>; color: string }[] = [
-  { role: 'hr',    label: 'HR',                     desc: 'Create and manage documents',                 icon: UserCheck, color: 'text-sky-600'    },
-  { role: 'siva_kumar',   label: 'Siva Kumar',             desc: 'Managing Director - Approve & Sign',          icon: Shield,    color: 'text-amber-600'  },
-  { role: 'uma_mageshwari', label: 'Uma Mageshwari',         desc: 'Board of Director - Approve & Sign',          icon: Key,       color: 'text-violet-600' },
+  { role: 'hr',    label: 'HR',                     desc: 'Create and manage documents',                 icon: HrPersonIcon,          color: 'text-sky-600'    },
+  { role: 'siva_kumar',   label: 'Siva Kumar',             desc: 'Managing Director - Approve & Sign',          icon: ExecutiveDirectorIcon, color: 'text-amber-600'  },
+  { role: 'uma_mageshwari', label: 'Uma Mageshwari',         desc: 'Board of Director - Approve & Sign',          icon: BoardDirectorIcon,     color: 'text-violet-600' },
 ];
 
 const roleLabelMap: Record<string, string> = {
@@ -32,7 +37,7 @@ export const RoleSwitcher: React.FC<RoleSwitcherProps> = ({ currentRole, onRoleC
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
         <span>{roleLabelMap[currentRole]}</span>
-        <ChevronDown size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDownIcon size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (

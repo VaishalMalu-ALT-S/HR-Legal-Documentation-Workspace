@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Mail, Lock, User, ArrowRight, ShieldCheck, KeyRound, AlertCircle } from 'lucide-react';
+import {
+  MailEnvelopeIcon,
+  PadlockIcon,
+  HumanUserIcon,
+  ArrowRightIcon,
+  VerifiedShieldIcon,
+  KeyAccessIcon,
+  AlertNoticeIcon,
+  ExecutiveDirectorIcon,
+} from './icons/HumanIcons';
 import { UserRole } from '../types';
 import { LegalModals } from './LegalModals';
 import { DatabaseService } from '../services/dbService';
@@ -58,16 +67,16 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
             </p>
             
             <div className="space-y-4 pt-8 border-t border-white/10">
-              <div className="flex items-center gap-3 text-slate-300">
-                <ShieldCheck className="w-5 h-5 text-slate-400" />
+              <div className="flex items-center gap-3 text-slate-200">
+                <VerifiedShieldIcon size={20} className="text-emerald-300 shrink-0" />
                 <span>End-to-End Encryption & Security</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-300">
-                <Lock className="w-5 h-5 text-slate-400" />
+              <div className="flex items-center gap-3 text-slate-200">
+                <PadlockIcon size={20} className="text-sky-300 shrink-0" />
                 <span>Legally Binding e-Signatures</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-300">
-                <KeyRound className="w-5 h-5 text-slate-400" />
+              <div className="flex items-center gap-3 text-slate-200">
+                <ExecutiveDirectorIcon size={20} className="text-amber-300 shrink-0" />
                 <span>Role-Based Access Control</span>
               </div>
             </div>
@@ -94,7 +103,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
               
               {error && (
                 <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg flex items-center gap-2 font-medium">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <AlertNoticeIcon size={16} className="shrink-0" />
                   {error}
                 </div>
               )}
@@ -103,7 +112,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 ml-1">Email Address</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <MailEnvelopeIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input 
                       type="email" 
                       value={email}
@@ -122,7 +131,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <PadlockIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input 
                       type="password" 
                       value={password}
@@ -135,7 +144,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
 
                 <button type="submit" className="w-full bg-brand-900 hover:bg-brand-800 text-white font-bold py-2 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 mt-4">
                   <span>Sign In</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRightIcon size={16} />
                 </button>
               </form>
 
@@ -200,14 +209,14 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 ml-1">Full Name</label>
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <HumanUserIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input type="text" className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 focus:border-slate-400 focus:ring-1 focus:ring-slate-300 rounded-lg outline-none transition-all font-medium text-slate-800" placeholder="John Doe" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 ml-1">Company Email</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <MailEnvelopeIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input type="email" className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 focus:border-slate-400 focus:ring-1 focus:ring-slate-300 rounded-lg outline-none transition-all font-medium text-slate-800" placeholder="john@alt-s.com" />
                   </div>
                 </div>
@@ -226,7 +235,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
           {view === 'forgot' && (
             <div className="w-full max-w-sm mx-auto animate-in fade-in slide-in-from-left-4 duration-500">
               <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-6">
-                <KeyRound className="w-6 h-6 text-brand-900" />
+                <KeyAccessIcon size={24} className="text-brand-900" />
               </div>
               <h2 className="text-3xl font-bold text-brand-900 mb-2 tracking-tight">Reset Password</h2>
               <p className="text-slate-500 mb-8 font-medium">Enter your email and we'll send you a secure recovery link.</p>
@@ -235,7 +244,7 @@ export const AuthScreens: React.FC<AuthProps> = ({ onLogin }) => {
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 ml-1">Email Address</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <MailEnvelopeIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input type="email" className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 focus:border-slate-400 focus:ring-1 focus:ring-slate-300 rounded-lg outline-none transition-all font-medium text-slate-800" placeholder="hr@alt-s.com" />
                   </div>
                 </div>

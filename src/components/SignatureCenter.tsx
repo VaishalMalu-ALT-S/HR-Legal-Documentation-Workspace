@@ -1,12 +1,29 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
-  Upload, Download, Pen, Move, X, UploadCloud,
-  RotateCcw, RotateCw, Crop, Sun, Contrast, Layers,
-  Eraser, ZoomIn, ZoomOut, Send, Plus, CheckCircle2,
-  Settings, RefreshCw, Eye,
-  FolderOpen, Maximize2, Calendar, Stamp, Lock, Unlock,
-  Bookmark, FileText, Clock
-} from 'lucide-react';
+  ImportTrayIcon,
+  ExportTrayIcon,
+  MoveHandIcon,
+  CloseCrossIcon,
+  RotateLeftIcon,
+  RotateRightIcon,
+  CropFrameIcon,
+  BrightnessSunIcon,
+  ContrastDialIcon,
+  LayersStackIcon,
+  CleanInkEraserIcon,
+  ZoomPlusIcon,
+  ZoomMinusIcon,
+  SendDispatchIcon,
+  PipelineBadgeIcon,
+  SettingsTuneIcon,
+  RefreshSyncIcon,
+  EyePreviewIcon,
+  FitFrameIcon,
+  CorporateSealIcon,
+  PadlockIcon,
+  RibbonBookmarkIcon,
+  ClockTimeIcon,
+} from './icons/HumanIcons';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import * as mammoth from 'mammoth';
@@ -15,6 +32,7 @@ import { COMPANY_TEMPLATES } from '../data/templates';
 import { COMPANIES, CompanyBrand } from '../data/companies';
 import { SmartDocument, SignatureRequest } from '../types';
 import { DatabaseService } from '../services/dbService';
+import { SupabaseStorageService } from '../services/supabaseStorage';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 interface Sig {
@@ -123,7 +141,7 @@ function CropModal({ src, onCrop, onCancel }: {
   const onMouseUp = () => setDragStart(null);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white rounded-lg shadow-md p-5 max-w-lg w-full border border-slate-200">
         <div className="flex justify-between items-center mb-3">
           <div>
@@ -131,7 +149,7 @@ function CropModal({ src, onCrop, onCancel }: {
             <p className="text-xs text-slate-500">Drag to box the signature tightly</p>
           </div>
           <button onClick={onCancel} className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-700">
-            <X size={16} />
+            <CloseCrossIcon size={16} />
           </button>
         </div>
 
@@ -358,6 +376,16 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
       const contentEl = canvasRef.current?.querySelector('[contenteditable]');
       const renderedHtml = contentEl ? contentEl.innerHTML : (targetDoc?.variableValues?.content || '');
 
+      let storedDocPages = docPages;
+      if (hasUploadedDoc && docPages.length > 0) {
+        storedDocPages = await SupabaseStorageService.uploadPages(currentDocId || `sig-${Date.now()}`, docPages);
+      }
+      const uploadedHtmlPages = hasUploadedDoc && storedDocPages.length > 0
+        ? storedDocPages.map(
+            (url) => `<div class="uploaded-doc-page" contenteditable="false" style="width:100%;margin-bottom:8px;"><img src="${url}" alt="Uploaded Document Page" style="width:100%;height:auto;display:block;border-radius:4px;" /></div><p><br/></p>`
+          )
+        : null;
+
       const draftPayload: Partial<SmartDocument> & { title: string } = {
         title: effectiveTitle,
         category: category as any,
@@ -370,11 +398,12 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
         status: 'draft',
         variableValues: {
           ...(targetDoc?.variableValues || {}),
-          content: renderedHtml,
-          uploadedImages: hasUploadedDoc && docPages.length > 0 ? JSON.stringify(docPages) : (targetDoc?.variableValues?.uploadedImages || ''),
-          pages: hasUploadedDoc && docPages.length > 0 ? JSON.stringify(docPages) : (targetDoc?.variableValues?.pages || '[]'),
+          content: uploadedHtmlPages ? uploadedHtmlPages.join('\n<!-- page-break -->\n') : renderedHtml,
+          uploadedImages: hasUploadedDoc && storedDocPages.length > 0 ? JSON.stringify(storedDocPages) : (targetDoc?.variableValues?.uploadedImages || ''),
+          pages: uploadedHtmlPages ? JSON.stringify(uploadedHtmlPages) : (targetDoc?.variableValues?.pages || '[]'),
           isUploaded: hasUploadedDoc ? 'true' : 'false',
           originalFileName: docName,
+          ...(storedDocPages[0]?.startsWith('http') ? { storageUrl: storedDocPages[0] } : {}),
           sigs: JSON.stringify(sigs),
           selectedCompanyId,
           signatureRequirements: JSON.stringify({
@@ -696,6 +725,14 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
       }
       
       pdf.save(`Signed_${docName.replace(/\.[^/.]+$/, "")}.pdf`);
+      DatabaseService.logAuditAction(
+        currentRole === 'siva_kumar' ? 'Siva Kumar' : currentRole === 'uma_mageshwari' ? 'Uma Mageshwari' : 'HR Admin',
+        (currentRole as any) || 'hr',
+        'Downloaded Signed PDF',
+        `Downloaded PDF for "${docName}"`,
+        currentDocId || targetDoc?.id,
+        targetDoc?.documentNumber
+      );
       setSaveFeedback('PDF downloaded successfully.');
       setTimeout(() => setSaveFeedback(null), 3000);
       onSignatureSuccess?.({});
@@ -761,8 +798,8 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
     // Instead of showing a fake template, we should prompt them to upload.
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[500px] border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 p-10 text-center mx-10 my-10">
-        <div className="w-16 h-16 bg-brand-100 text-brand-900 rounded-full flex items-center justify-center mb-6">
-          <UploadCloud size={32} />
+        <div className="w-16 h-16 bg-sky-50 border border-sky-200 text-[#162A45] rounded-2xl flex items-center justify-center mb-6 shadow-sm">
+          <ImportTrayIcon size={32} />
         </div>
         <h3 className="text-xl font-bold text-slate-800 mb-2">Upload a Document to Sign</h3>
         <p className="text-sm text-slate-500 max-w-md mb-8">
@@ -772,7 +809,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           onClick={() => fileInputRef.current?.click()}
           className="px-6 py-3 bg-brand-900 text-white font-bold rounded-lg hover:bg-brand-800 transition-colors shadow-sm flex items-center gap-2"
         >
-          <Upload size={18} />
+          <ImportTrayIcon size={18} />
           Browse Files
         </button>
       </div>
@@ -798,7 +835,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
       />
 
       {/* ─── Enterprise Workspace Subheader Bar ─── */}
-      <div className="h-12 border-b border-slate-200 px-5 flex items-center justify-between bg-white z-20 shrink-0 shadow-2xs font-sans">
+      <div className="h-12 border-b border-slate-200 px-5 flex items-center justify-between bg-white z-20 shrink-0 shadow-sm font-sans">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center space-x-2 border-r border-slate-200 pr-3 shrink-0">
             <span className="text-xs font-bold text-slate-800 tracking-tight">Signing Portal</span>
@@ -830,7 +867,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300">
-              <CheckCircle2 size={12} className="text-emerald-600" />
+              <PipelineBadgeIcon size={12} className="text-emerald-600" />
               Signed &amp; Sealed
             </span>
           )}
@@ -838,7 +875,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           {/* Last Saved Time Indicator */}
           {lastSavedTime && (
             <span className="text-xs text-slate-400 font-medium hidden lg:flex items-center gap-1 ml-1" title="Last saved time">
-              <Clock size={12} className="text-slate-400" />
+              <ClockTimeIcon size={12} className="text-slate-400" />
               {isDirty ? (
                 <span className="text-amber-700 font-semibold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved changes
@@ -861,13 +898,13 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 type="button"
                 onClick={() => handleSaveDraft(false)}
                 disabled={isSaving}
-                className="h-8.5 px-3.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 shadow-2xs active:scale-98 disabled:opacity-50 transition-all cursor-pointer"
+                className="h-9 px-3.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
                 title="Save current document state as a draft without requesting signatures"
               >
                 {isSaving ? (
-                  <RefreshCw size={13} className="animate-spin text-blue-600" />
+                  <RefreshSyncIcon size={13} className="animate-spin text-blue-600" />
                 ) : (
-                  <Bookmark size={13} className="text-slate-500" />
+                  <RibbonBookmarkIcon size={13} className="text-slate-500" />
                 )}
                 <span>{isSaving ? 'Saving...' : 'Save Draft'}</span>
               </button>
@@ -876,10 +913,10 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRequestSignature}
-                className="h-8.5 px-4 rounded-full bg-[#162A45] hover:bg-[#0F172A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs active:scale-98 transition-all cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#162A45] hover:bg-[#0F172A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
                 title="Send document for signatory approval"
               >
-                <Send size={13} />
+                <SendDispatchIcon size={13} />
                 <span>Request Signature</span>
               </button>
             </>
@@ -889,19 +926,19 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           <button
             type="button"
             onClick={() => setIsPreviewMode(!isPreviewMode)}
-            className={`h-8.5 px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-2xs border transition-all cursor-pointer ${
+            className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm border transition-all cursor-pointer ${
               isPreviewMode 
                 ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100' 
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
-            <Eye size={13} />
+            <EyePreviewIcon size={13} />
             <span>{isPreviewMode ? 'Exit Preview' : 'Preview'}</span>
           </button>
 
           {targetDoc?.status === 'completed' && (
-            <span className="h-8.5 px-3.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-emerald-600" />
+            <span className="h-9 px-3.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+              <PipelineBadgeIcon size={13} className="text-emerald-600" />
               <span>Cryptographically Sealed</span>
             </span>
           )}
@@ -910,10 +947,10 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             <button
               type="button"
               onClick={handleFinalize}
-              className="h-8.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-full shadow-xs flex items-center gap-1.5 transition-all active:scale-98 cursor-pointer"
+              className="h-9 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-full shadow-xs flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
               title="Finalize document and generate cryptographic SHA-256 seal"
             >
-              <CheckCircle2 size={14} />
+              <PipelineBadgeIcon size={14} />
               <span>Finalize &amp; Seal</span>
             </button>
           )}
@@ -922,9 +959,9 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           <button
             type="button"
             onClick={handleDownload}
-            className="h-8.5 px-4 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold rounded-full shadow-2xs flex items-center gap-1.5 transition-all active:scale-98 cursor-pointer"
+            className="h-9 px-4 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold rounded-full shadow-sm flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
           >
-            <Download size={13} />
+            <ExportTrayIcon size={13} />
             <span>Download PDF</span>
           </button>
         </div>
@@ -933,25 +970,25 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
       {/* Floating Save Feedback Toast */}
       {saveFeedback && (
         <div className="fixed top-12 right-6 z-50 bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-          <CheckCircle2 size={14} />
+          <PipelineBadgeIcon size={14} />
           <span>{saveFeedback}</span>
         </div>
       )}
       {saveError && (
         <div className="fixed top-12 right-6 z-50 bg-rose-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-          <X size={14} />
+          <CloseCrossIcon size={14} />
           <span>{saveError}</span>
         </div>
       )}
 
       {/* ─── Request Signature Dialog ─── */}
       {showReqSigDialog && (currentDocId || targetDoc) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-sans animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm font-sans animate-in fade-in duration-150">
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200/90 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/75">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200/60 flex items-center justify-center text-indigo-700">
-                  <Send size={16} />
+                  <SendDispatchIcon size={16} />
                 </div>
                 <div>
                   <h3 className="font-semibold text-slate-900 text-sm">Request Signatures</h3>
@@ -963,14 +1000,14 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 onClick={() => setShowReqSigDialog(false)}
                 className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-md transition-colors"
               >
-                <X size={16} />
+                <CloseCrossIcon size={16} />
               </button>
             </div>
 
             {reqSigSent ? (
               <div className="p-6 text-center space-y-4">
-                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-2xs">
-                  <CheckCircle2 size={28} />
+                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-sm">
+                  <PipelineBadgeIcon size={28} />
                 </div>
                 <div>
                   <p className="font-semibold text-slate-900 text-base">Signature Request Dispatched</p>
@@ -986,7 +1023,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowReqSigDialog(false)}
-                  className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors shadow-2xs"
+                  className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors shadow-sm"
                 >
                   Close &amp; Continue
                 </button>
@@ -1073,9 +1110,9 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                       alert('Error: ' + (e as any).message);
                     }
                   }}
-                  className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
                 >
-                  <Send size={14} />
+                  <SendDispatchIcon size={14} />
                   Send Request
                 </button>
               </div>
@@ -1108,7 +1145,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           }}
         >
           {docLoading && (
-            <div className="absolute inset-0 bg-white/85 backdrop-blur-xs flex flex-col items-center justify-center z-30">
+            <div className="absolute inset-0 bg-white/85 backdrop-blur-sm flex flex-col items-center justify-center z-30">
               <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2.5" />
               <p className="text-xs font-semibold text-slate-800">Rendering document pages...</p>
             </div>
@@ -1148,7 +1185,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                     <p className="font-bold text-[12px] text-slate-800">{approverName}</p>
                     <p className="text-[11px] text-slate-500">{approverTitle} - {selectedCompany.name}</p>
                     <div className="mt-1.5 text-[9.5px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
-                      <CheckCircle2 size={11} />
+                      <PipelineBadgeIcon size={11} />
                       <span>Verified Corporate Seal</span>
                     </div>
                   </div>
@@ -1212,7 +1249,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 className="absolute -top-3 -right-3 w-5 h-5 bg-rose-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 shadow"
                 title="Remove signature"
               >
-                <X size={11} />
+                <CloseCrossIcon size={11} />
               </button>
 
               {/* Resize Handle */}
@@ -1230,7 +1267,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           <div className="fixed top-28 right-6 w-72 bg-white/95 backdrop-blur-md rounded-xl shadow-xl border border-slate-200/90 p-4 z-40 space-y-3.5 font-sans animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2">
-                <Settings size={15} className="text-slate-700" />
+                <SettingsTuneIcon size={15} className="text-slate-700" />
                 <span className="font-semibold text-xs text-slate-900">Signature Inspector</span>
               </div>
               <button
@@ -1239,7 +1276,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-slate-800 transition-colors"
                 title="Reset effects"
               >
-                <RefreshCw size={13} />
+                <RefreshSyncIcon size={13} />
               </button>
             </div>
 
@@ -1258,7 +1295,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 {bgRemoving === selectedSig.id ? (
                   <div className="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <Eraser size={13} className="text-slate-600" />
+                  <CleanInkEraserIcon size={13} className="text-slate-600" />
                 )}
                 <span>{selectedSig.bgRemoved ? 'Restore BG' : 'Remove BG'}</span>
               </button>
@@ -1268,7 +1305,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 onClick={() => setCropModal({ sigId: selectedSig.id, src: selectedSig.src })}
                 className="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors"
               >
-                <Crop size={13} className="text-slate-600" />
+                <CropFrameIcon size={13} className="text-slate-600" />
                 <span>Crop Area</span>
               </button>
             </div>
@@ -1286,7 +1323,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                   className="p-1 border border-slate-300 rounded hover:bg-slate-50 text-slate-600"
                   title="Rotate -90°"
                 >
-                  <RotateCcw size={12} />
+                  <RotateLeftIcon size={12} />
                 </button>
                 <input
                   type="range"
@@ -1302,7 +1339,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                   className="p-1 border border-slate-300 rounded hover:bg-slate-50 text-slate-600"
                   title="Rotate +90°"
                 >
-                  <RotateCw size={12} />
+                  <RotateRightIcon size={12} />
                 </button>
               </div>
             </div>
@@ -1310,7 +1347,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             {/* Brightness */}
             <div>
               <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
-                <span className="flex items-center gap-1"><Sun size={11} /> Brightness</span>
+                <span className="flex items-center gap-1"><BrightnessSunIcon size={11} /> Brightness</span>
                 <span className="font-mono text-slate-800">{selectedSig.brightness}%</span>
               </div>
               <input
@@ -1326,7 +1363,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             {/* Contrast */}
             <div>
               <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
-                <span className="flex items-center gap-1"><Contrast size={11} /> Contrast</span>
+                <span className="flex items-center gap-1"><ContrastDialIcon size={11} /> Contrast</span>
                 <span className="font-mono text-slate-800">{selectedSig.contrast}%</span>
               </div>
               <input
@@ -1342,7 +1379,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             {/* Opacity */}
             <div>
               <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
-                <span className="flex items-center gap-1"><Layers size={11} /> Ink Opacity</span>
+                <span className="flex items-center gap-1"><LayersStackIcon size={11} /> Ink Opacity</span>
                 <span className="font-mono text-slate-800">{selectedSig.opacity}%</span>
               </div>
               <input
@@ -1366,11 +1403,11 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             type="button"
             onClick={() => setActiveTool('select')}
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-              activeTool === 'select' ? 'bg-[#162A45] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              activeTool === 'select' ? 'bg-[#162A45] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
             title="Pan / Select Tool"
           >
-            <Move size={15} />
+            <MoveHandIcon size={15} />
           </button>
 
           <>
@@ -1394,14 +1431,14 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-xs transition-all ${
                   !(targetDoc?.authorizations?.some(a => a.signatoryRole === 'siva_kumar' && !a.usedAt))
                     ? 'text-slate-400 bg-slate-100/70 cursor-not-allowed border border-slate-200/80 opacity-60' 
-                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-300 shadow-2xs cursor-pointer'
+                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-300 shadow-sm cursor-pointer'
                 }`}
                 title={!(targetDoc?.authorizations?.some(a => a.signatoryRole === 'siva_kumar' && !a.usedAt)) ? "Locked: Awaiting Siva Kumar's OTP authorization" : "Place Siva Kumar Signature"}
               >
                 {!(targetDoc?.authorizations?.some(a => a.signatoryRole === 'siva_kumar' && !a.usedAt)) ? (
-                  <Lock size={12} className="text-rose-500" />
+                  <PadlockIcon size={12} className="text-rose-500" />
                 ) : (
-                  <CheckCircle2 size={13} className="text-emerald-700" />
+                  <PipelineBadgeIcon size={13} className="text-emerald-700" />
                 )}
                 <span>Siva Kumar (MD)</span>
               </button>
@@ -1420,14 +1457,14 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-xs transition-all ${
                   !(targetDoc?.authorizations?.some(a => a.signatoryRole === 'uma_mageshwari' && !a.usedAt))
                     ? 'text-slate-400 bg-slate-100/70 cursor-not-allowed border border-slate-200/80 opacity-60' 
-                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-300 shadow-2xs cursor-pointer'
+                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-300 shadow-sm cursor-pointer'
                 }`}
                 title={!(targetDoc?.authorizations?.some(a => a.signatoryRole === 'uma_mageshwari' && !a.usedAt)) ? "Locked: Awaiting Uma Mageshwari's OTP authorization" : "Place Uma Mageshwari Signature"}
               >
                 {!(targetDoc?.authorizations?.some(a => a.signatoryRole === 'uma_mageshwari' && !a.usedAt)) ? (
-                  <Lock size={12} className="text-rose-500" />
+                  <PadlockIcon size={12} className="text-rose-500" />
                 ) : (
-                  <CheckCircle2 size={13} className="text-emerald-700" />
+                  <PipelineBadgeIcon size={13} className="text-emerald-700" />
                 )}
                 <span>Uma Mageshwari</span>
               </button>
@@ -1438,10 +1475,10 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
               <button
                 type="button"
                 onClick={addOfficialStamp}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-full font-semibold text-xs transition-all shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-full font-semibold text-xs transition-all shadow-sm cursor-pointer"
                 title="Stamp Corporate Seal"
               >
-                <Stamp size={13} className="text-blue-600" />
+                <CorporateSealIcon size={13} className="text-blue-600" />
                 <span>Corporate Seal</span>
               </button>
             )}
@@ -1452,10 +1489,10 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
             <button
               type="button"
               onClick={handleDownload}
-              className="bg-[#162A45] hover:bg-[#0F172A] active:bg-[#020617] text-white font-semibold text-xs px-4 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs active:scale-98 transition-all cursor-pointer"
+              className="bg-[#162A45] hover:bg-[#0F172A] active:bg-[#020617] text-white font-semibold text-xs px-4 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
               title="Finish & Save Document"
             >
-              <Download size={13} />
+              <ExportTrayIcon size={13} />
               <span>Finish &amp; Download</span>
             </button>
           </>
@@ -1470,14 +1507,14 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           className="p-1.5 hover:bg-slate-100 transition-colors border-b border-slate-200 text-slate-700"
           title="Fit to frame (100%)"
         >
-          <Maximize2 size={13} />
+          <FitFrameIcon size={13} />
         </button>
         <button
           onClick={() => setZoom(z => Math.min(160, z + 10))}
           className="p-1.5 hover:bg-[#ebecf0] transition-colors border-b border-[#ebecf0]"
           title="Zoom In"
         >
-          <ZoomIn size={13} />
+          <ZoomPlusIcon size={13} />
         </button>
         <div className="px-1.5 py-0.5 text-[10px] font-bold text-[#172b4d] border-b border-[#ebecf0]">
           {zoom}%
@@ -1487,13 +1524,13 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
           className="p-1.5 hover:bg-[#ebecf0] transition-colors"
           title="Zoom Out"
         >
-          <ZoomOut size={13} />
+          <ZoomMinusIcon size={13} />
         </button>
       </div>
 
       {/* ─── Hand-Draw Signature Modal ─── */}
       {drawModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-md p-5 max-w-md w-full border border-[#dfe1e6]">
             <div className="flex justify-between items-center mb-3">
               <h3 className="font-bold text-[#172b4d] text-sm">Hand-Draw Digital Signature</h3>
@@ -1501,7 +1538,7 @@ export const SignatureCenter: React.FC<SignatureCenterProps> = ({
                 onClick={() => setDrawModalOpen(false)}
                 className="p-1 hover:bg-[#ebecf0] rounded text-slate-400 hover:text-slate-700"
               >
-                <X size={16} />
+                <CloseCrossIcon size={16} />
               </button>
             </div>
             <div className="border-2 border-dashed border-[#dfe1e6] rounded-lg overflow-hidden bg-[#fafbfc] mb-3">

@@ -37,7 +37,20 @@ export class DatabaseService {
     if (DatabaseService.memoryFallback[key]) {
       return DatabaseService.memoryFallback[key];
     }
-    return localStorage.getItem(key);
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  private static safeJsonParse<T>(raw: string | null, fallback: T): T {
+    if (!raw) return fallback;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return fallback;
+    }
   }
 
 
@@ -84,8 +97,11 @@ export class DatabaseService {
     if (!data) return;
 
     // 1. Load documents into local cache and notify (merge with local data, never wipe)
-    if (data.documents && data.documents.length > 0) {
-      const localDocs: SmartDocument[] = JSON.parse(this.safeGetItem(STORAGE_KEYS.DOCUMENTS) || '[]');
+    if (Array.isArray(data.documents)) {
+      const localDocs = this.safeJsonParse<SmartDocument[]>(this.safeGetItem(STORAGE_KEYS.DOCUMENTS), []);
+      const workflows = (data as any).workflows || [];
+      const steps = (data as any).steps || [];
+
       const remoteMappedDocs: SmartDocument[] = data.documents.map(d => {
         const docSigs: DocumentSignature[] = ((data as any).signatures || [])
           .filter((s: any) => s.document_id === d.id)
@@ -118,6 +134,21 @@ export class DatabaseService {
             usedByRole: a.used_by_role
           }));
 
+        const wf = workflows.find((w: any) => w.document_id === d.id);
+        const wfSteps = wf
+          ? steps
+              .filter((st: any) => st.workflow_id === wf.id)
+              .sort((a: any, b: any) => (a.step_number || 0) - (b.step_number || 0))
+              .map((st: any) => ({
+                stepNumber: st.step_number,
+                roleName: st.role_name,
+                assignedToName: st.assigned_to_name,
+                status: st.status,
+                comment: st.comment,
+                updatedAt: st.updated_at,
+              }))
+          : [];
+
         return {
           id: d.id,
           documentNumber: d.document_number,
@@ -144,7 +175,9 @@ export class DatabaseService {
           updatedAt: d.updated_at,
           signatures: docSigs,
           authorizations: docAuths,
-          approvalWorkflow: { id: `wf-${d.id}`, documentId: d.id, currentStepIndex: 0, steps: [], status: 'in_progress' }
+          approvalWorkflow: wf
+            ? { id: wf.id, documentId: d.id, currentStepIndex: wf.current_step_index || 0, steps: wfSteps, status: wf.status || 'in_progress' }
+            : { id: `wf-${d.id}`, documentId: d.id, currentStepIndex: 0, steps: [], status: 'in_progress' }
         };
       });
 
@@ -165,6 +198,36 @@ export class DatabaseService {
       });
 
       this.safeSetItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(Array.from(mergedMap.values())));
+    }
+
+    // 1b. Employees merge
+    if (Array.isArray(data.employees) && data.employees.length > 0) {
+      const localEmps = this.safeJsonParse<Employee[]>(this.safeGetItem(STORAGE_KEYS.EMPLOYEES), []);
+      const remoteEmps: Employee[] = data.employees.map((e: any) => ({
+        id: e.id,
+        employeeId: e.employee_id,
+        fullName: e.full_name,
+        email: e.email,
+        phone: e.phone || '',
+        department: e.department || '',
+        designation: e.designation || '',
+        employmentType: e.employment_type || 'full_time',
+        dateOfJoining: e.date_of_joining || '',
+        reportingManager: e.reporting_manager || '',
+        salaryCtc: e.salary_ctc || '',
+        workLocation: e.work_location || '',
+        panNumber: e.pan_number || '',
+        address: e.address || '',
+        status: e.status || 'active',
+        createdAt: e.created_at || new Date().toISOString(),
+        updatedAt: e.updated_at || e.created_at || new Date().toISOString(),
+      }));
+      const empMap = new Map<string, Employee>();
+      remoteEmps.forEach(e => empMap.set(e.id, e));
+      localEmps.forEach(e => {
+        if (!empMap.has(e.id)) empMap.set(e.id, e);
+      });
+      this.safeSetItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(Array.from(empMap.values())));
     }
 
     // 2. Signature Requests merge
@@ -410,7 +473,9 @@ export class DatabaseService {
       throw new Error("403 Forbidden: Only HR Administrators can create documents.");
     }
     const documents = this.getDocuments();
-    const docNumber = `DOC-2026-${String(documents.length + 125).padStart(6, '0')}`;
+    const year = new Date().getFullYear();
+    const nextSeq = documents.length + 125 + Math.floor(Math.random() * 10);
+    const docNumber = `DOC-${year}-${String(nextSeq).padStart(6, '0')}`;
     
     // Hash content
     const rawContentStr = JSON.stringify(docData.variableValues);

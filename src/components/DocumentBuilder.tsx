@@ -1,13 +1,43 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Send,
-  Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter,
-  AlignRight, AlignJustify, List, ListOrdered, Indent, Outdent,
-  Palette, Highlighter, Table, Calendar, RotateCcw,
-  RotateCw, Download, Printer, Save, FileText, UploadCloud, Check, Plus, FileUp,
-  Minus, SlidersHorizontal, Trash2, X, Stamp as StampIcon, PenTool,
-  LayoutTemplate, ArrowDown, ArrowUp
-, Search, Undo, Redo} from 'lucide-react';
+  SendDispatchIcon,
+  BoldIcon,
+  ItalicIcon,
+  UnderlineIcon,
+  StrikeIcon,
+  AlignLeftIcon,
+  AlignCenterIcon,
+  AlignRightIcon,
+  AlignJustifyIcon,
+  ListBulletIcon,
+  ListNumberIcon,
+  IndentMoreIcon,
+  IndentLessIcon,
+  PaletteColorIcon,
+  HighlightPenIcon,
+  TableGridIcon,
+  RotateLeftIcon,
+  RotateRightIcon,
+  ExportTrayIcon,
+  PrintDocIcon,
+  RibbonBookmarkIcon,
+  DraftsFolioIcon,
+  ImportTrayIcon,
+  CheckMarkIcon,
+  PlusAddIcon,
+  WordDocImportIcon,
+  MinusRemoveIcon,
+  SettingsTuneIcon,
+  TrashDiscardIcon,
+  CloseCrossIcon,
+  SigningPenIcon,
+  LetterheadSheetIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  SearchGlassIcon,
+  UndoIcon,
+  RedoIcon,
+} from './icons/HumanIcons';
 import * as mammoth from 'mammoth';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -15,7 +45,27 @@ import { COMPANY_TEMPLATES } from '../data/templates';
 import { COMPANIES, CompanyBrand } from '../data/companies';
 import { getAltSCorporateStamp } from '../utils/stampGenerator';
 import { DatabaseService } from '../services/dbService';
+import { SupabaseStorageService } from '../services/supabaseStorage';
 import { DocumentCategory } from '../types';
+
+const isRawImageSource = (val: string): boolean => {
+  const t = (val || '').trim();
+  if (!t || t.startsWith('<')) return false;
+  return (
+    /^data:image\//i.test(t) ||
+    /^https?:\/\/.+\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(t) ||
+    /^https?:\/\/.+\/storage\/v1\/object\/public\//i.test(t)
+  );
+};
+
+const normalizePageForEditor = (raw: string): string => {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '<p><br/></p>';
+  if (isRawImageSource(trimmed)) {
+    return `<div class="uploaded-doc-page" contenteditable="false" style="width:100%;margin-bottom:8px;"><img src="${trimmed}" alt="Uploaded Document Page" style="width:100%;height:auto;display:block;border-radius:4px;" /></div><p><br/></p>`;
+  }
+  return raw;
+};
 
 
 
@@ -60,21 +110,31 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
   const [currentBuilderDocId, setCurrentBuilderDocId] = useState<string | undefined>(initialDocId);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState<boolean>(false);
-  
+  const [isUploadedDoc, setIsUploadedDoc] = useState<boolean>(false);
+
 
 
   // Load from initialDocId if provided
   useEffect(() => {
-    if (initialDocId) {
+    if (!initialDocId) return;
+
+    const loadDoc = () => {
       setCurrentBuilderDocId(initialDocId);
       const doc = DatabaseService.getDocumentById(initialDocId) || DatabaseService.getDocuments().find(d => d.id === initialDocId);
-      if (doc && doc.variableValues) {
-        setDocumentTitle(doc.title);
-        if (doc.companyId) setSelectedCompanyId(doc.companyId);
-        if (doc.templateVersionId && doc.templateVersionId !== 'uploaded') setSelectedTemplateId(doc.templateVersionId);
-        if (doc.updatedAt) {
-          setLastSavedTime(new Date(doc.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        }
+      if (!doc) return false;
+
+      setDocumentTitle(doc.title);
+      if (doc.companyId) setSelectedCompanyId(doc.companyId);
+      if (doc.templateVersionId && doc.templateVersionId !== 'uploaded') setSelectedTemplateId(doc.templateVersionId);
+      const uploadedFlag =
+        doc.templateVersionId === 'uploaded' ||
+        doc.variableValues?.isUploaded === 'true' ||
+        Boolean(doc.variableValues?.uploadedImages);
+      setIsUploadedDoc(uploadedFlag);
+      if (doc.updatedAt || doc.createdAt) {
+        setLastSavedTime(new Date(doc.updatedAt || doc.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      }
+      if (doc.variableValues) {
         try {
           let loadedPages: string[] | null = null;
           if (doc.variableValues.pages) {
@@ -82,12 +142,20 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
               ? JSON.parse(doc.variableValues.pages)
               : doc.variableValues.pages;
             if (Array.isArray(parsed) && parsed.length > 0) {
-              loadedPages = parsed;
+              loadedPages = parsed.map(normalizePageForEditor);
+            }
+          }
+          if ((!loadedPages || loadedPages.length === 0) && doc.variableValues.uploadedImages) {
+            const parsedImgs = typeof doc.variableValues.uploadedImages === 'string'
+              ? JSON.parse(doc.variableValues.uploadedImages)
+              : doc.variableValues.uploadedImages;
+            if (Array.isArray(parsedImgs) && parsedImgs.length > 0) {
+              loadedPages = parsedImgs.map(normalizePageForEditor);
             }
           }
           if ((!loadedPages || loadedPages.length === 0) && doc.variableValues.content) {
             const split = doc.variableValues.content.split(/\n?<!-- page-break -->\n?/);
-            if (split.length > 0) loadedPages = split;
+            if (split.length > 0) loadedPages = split.map(normalizePageForEditor);
           }
           if (loadedPages && loadedPages.length > 0) {
             setPages(loadedPages);
@@ -112,9 +180,17 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         } catch (e) {
           console.error("Error parsing document data", e);
         }
-        setShowNewDocLanding(false); // A doc is open — skip landing screen
-        setIsDirty(false);
       }
+      setShowNewDocLanding(false);
+      setIsDirty(false);
+      return true;
+    };
+
+    if (!loadDoc()) {
+      const unsub = DatabaseService.subscribe(() => {
+        if (loadDoc()) unsub();
+      });
+      return unsub;
     }
   }, [initialDocId]);
 
@@ -242,6 +318,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
   // Template selection handler — only updates pages when user explicitly selects a template or on new doc mount without initialDocId
   const handleSelectTemplate = useCallback((tplId: string) => {
     setSelectedTemplateId(tplId);
+    setIsUploadedDoc(false);
     const tpl = COMPANY_TEMPLATES.find(t => t.id === tplId) ?? COMPANY_TEMPLATES[0];
     const initialPages = tpl.pages && tpl.pages.length > 0 ? [...tpl.pages] : [tpl.content];
     setDocumentTitle(tpl.name);
@@ -307,15 +384,16 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
     }
   }, [initialDocId, initialTemplateId, handleSelectTemplate]);
 
-  // Sync editor content into DOM when pages change
+  // Sync editor content into DOM when pages or landing state change
   useEffect(() => {
+    if (showNewDocLanding) return;
     pages.forEach((pageHtml, index) => {
       const el = editorRefs.current[index];
       if (el && el.innerHTML !== pageHtml) {
         el.innerHTML = pageHtml;
       }
     });
-  }, [pages]);
+  }, [pages, showNewDocLanding]);
 
 
   // Sync editor innerHTML to pages state
@@ -339,6 +417,17 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
     if (activeEl) {
       handlePageInput(activePageIndex);
     }
+  };
+
+  const selectAllInPage = (pageIdx: number = activePageIndex) => {
+    const el = editorRefs.current[pageIdx] || editorRefs.current[0];
+    if (!el) return;
+    el.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
   };
 
   // Font Size change handler
@@ -660,7 +749,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
   };
 
   // ── Multi-Page Export to PDF ──
-  
+
   // ── Universal Document Importer ──
   // Accepts TXT, DOCX, PDF → extracts content → places into editor body with company branding intact
   const handleDocxImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -679,7 +768,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         const text = await file.text();
         rawHtml = text
           .split(/\r?\n/)
-          .map(line => line.trim() === '' ? '<p class="mb-1"><br/></p>' : `<p class="mb-3 leading-relaxed">${line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p>`)
+          .map(line => line.trim() === '' ? '<p class="mb-1"><br/></p>' : `<p class="mb-3 leading-relaxed">${line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
           .join('');
 
       } else if (ext === 'pdf') {
@@ -702,7 +791,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         rawHtml = pageTexts
           .join('\n\n')
           .split(/\n/)
-          .map(line => line.trim() === '' ? '<p class="mb-1"><br/></p>' : `<p class="mb-3 leading-relaxed">${line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p>`)
+          .map(line => line.trim() === '' ? '<p class="mb-1"><br/></p>' : `<p class="mb-3 leading-relaxed">${line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
           .join('');
         if (!rawHtml) {
           rawHtml = '<p class="text-slate-500 italic">PDF content extracted. Please review and edit as needed.</p>';
@@ -729,7 +818,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         });
         rawHtml = result.value;
       }
-      
+
       if (rawHtml) {
         // Smart A4 page splitting — content goes INTO editor body, company header/footer stays
         const tempContainer = document.createElement('div');
@@ -745,7 +834,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         const parser = new DOMParser();
         const doc = parser.parseFromString(rawHtml, 'text/html');
         const nodes = Array.from(doc.body.childNodes);
-        
+
         const newPages: string[] = [];
         const MAX_HEIGHT_PX = 900; // Usable body area (A4 minus header/footer)
 
@@ -818,6 +907,13 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
       }
 
       pdf.save(`${documentTitle.replace(/\s+/g, '_')}_ALT-S.pdf`);
+      DatabaseService.logAuditAction(
+        'HR Admin',
+        'hr',
+        'Exported PDF',
+        `Exported multi-page PDF for "${documentTitle}" (${pages.length} page(s))`,
+        currentBuilderDocId || initialDocId
+      );
       notifyUser('Multi-page PDF downloaded successfully!');
     } catch (err) {
       console.error('PDF export error:', err);
@@ -838,31 +934,39 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
       setPages(livePages);
 
       const fullHtml = livePages.join('\n<!-- page-break -->\n');
-      
+      const targetDocId = currentBuilderDocId || initialDocId;
+      const existingDoc = targetDocId ? DatabaseService.getDocumentById(targetDocId) : undefined;
+      const storageUrl = await SupabaseStorageService.uploadDraftSnapshot(
+        targetDocId || `draft-${Date.now()}`,
+        fullHtml
+      );
+
       const docData = {
         title: documentTitle,
-        category: (selectedTemplateId === 'asset_acknowledgment' ? 'acknowledgement_form' : 'appointment_letter') as any,
+        category: existingDoc?.category || (selectedTemplateId === 'asset_acknowledgment' ? 'acknowledgement_form' : 'appointment_letter') as any,
         companyId: selectedCompanyId,
-        personName: variables.recipientName || 'Employee / Consultant',
-        personEmail: 'hr@alt-s.com',
-        personRole: variables.designation || 'Candidate',
-        templateVersionId: selectedTemplateId,
-        templateVersionNumber: '1.0',
+        personName: variables.recipientName || existingDoc?.personName || 'Employee / Consultant',
+        personEmail: existingDoc?.personEmail || 'hr@alt-s.com',
+        personRole: variables.designation || existingDoc?.personRole || 'Candidate',
+        templateVersionId: existingDoc?.templateVersionId === 'uploaded' ? 'uploaded' : selectedTemplateId,
+        templateVersionNumber: existingDoc?.templateVersionNumber || '1.0',
         status: 'draft' as const,
         variableValues: {
+          ...(existingDoc?.variableValues || {}),
           content: fullHtml,
           pages: JSON.stringify(livePages),
           stamps: JSON.stringify(stamps),
           variables: JSON.stringify(variables),
+          ...(storageUrl ? { storageUrl } : {}),
           // Persist branding config so it survives Save → Reopen
           showHeadpad: String(showHeadpad),
           showFooter: String(showFooter),
           fontFamily,
           fontSize
         },
-        generatedAt: new Date().toISOString(),
+        generatedAt: existingDoc?.generatedAt || new Date().toISOString(),
         generatedBy: 'HR Admin',
-        approvalWorkflow: {
+        approvalWorkflow: existingDoc?.approvalWorkflow || {
           id: `wf_${Date.now()}`,
           documentId: `doc_${Date.now()}`,
           currentStepIndex: 0,
@@ -871,7 +975,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         }
       };
 
-      const saved = await DatabaseService.saveDraft(docData as any, currentBuilderDocId || initialDocId);
+      const saved = await DatabaseService.saveDraft(docData as any, targetDocId);
       setCurrentBuilderDocId(saved.id);
       localStorage.setItem('signhr_active_doc_id', saved.id);
       setIsDirty(false);
@@ -890,21 +994,22 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
   // Shown when no document is open yet — lets HR choose template or upload
   if (showNewDocLanding && !initialDocId) {
     return (
-      <div className="h-full flex flex-col bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 overflow-hidden">
-        {/* Top bar */}
-        <div className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-lg bg-brand-900 flex items-center justify-center">
-              <FileText className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-bold text-slate-800 text-sm">New Document</span>
+      <div className="h-full flex flex-col bg-[#F7F8FA] overflow-hidden font-sans">
+        {/* Top Command Strip */}
+        <div className="h-12 bg-white border-b border-slate-200 px-5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <DraftsFolioIcon className="w-4 h-4 text-slate-700" />
+            <span className="font-semibold text-slate-900 text-xs tracking-tight">New Document Workbench</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500">Select a company to apply branding:</span>
+            <label htmlFor="entity-select" className="text-[11px] font-medium text-slate-500">
+              Active Entity:
+            </label>
             <select
+              id="entity-select"
               value={selectedCompanyId}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
-              className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-300 rounded px-2 py-1 outline-none hover:border-indigo-400 cursor-pointer"
+              className="h-7 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-md px-2.5 outline-none hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-[#0F2942]/20 cursor-pointer"
             >
               {COMPANIES.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
@@ -913,76 +1018,89 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-auto flex flex-col items-center justify-center p-8 gap-8">
-          <div className="text-center">
-            <h1 className="text-2xl font-extrabold text-slate-800 mb-2">Create New Document</h1>
-            <p className="text-slate-500 text-sm max-w-md">
-              Start from a professional template or import your existing file.
-              Your selected company branding — <span className="font-semibold text-brand-900">{selectedCompany.name}</span> — will always be applied.
-            </p>
-          </div>
-
-          <div className="flex gap-6 flex-wrap justify-center max-w-3xl">
-            {/* Create from Template */}
-            <button
-              onClick={() => {
-                handleSelectTemplate(selectedTemplateId || 'asset_acknowledgment');
-                setShowNewDocLanding(false);
-              }}
-              className="flex flex-col items-center gap-4 bg-white border border-slate-200 hover:border-brand-900 hover:shadow-md rounded-lg p-6 w-72 transition-all group cursor-pointer text-left"
-            >
-              <div className="w-12 h-12 rounded-lg bg-slate-100 group-hover:bg-brand-900/10 flex items-center justify-center transition-colors">
-                <LayoutTemplate className="w-6 h-6 text-brand-900" />
-              </div>
-              <div>
-                <p className="font-bold text-slate-800 text-sm mb-1">Create from Template</p>
-                <p className="text-slate-500 text-xs leading-relaxed">Choose from verified enterprise document templates like Offer Letter, Appointment, Asset Form, etc.</p>
-              </div>
-              <div className="mt-auto w-full flex items-center justify-center gap-1.5 bg-brand-900 text-white text-xs font-semibold px-4 py-2 rounded-md group-hover:bg-brand-800 transition-colors">
-                <Plus className="w-3.5 h-3.5" />
-                <span>Open Template Editor</span>
-              </div>
-            </button>
-
-            {/* Upload & Import */}
-            <label className="flex flex-col items-center gap-4 bg-white border border-slate-200 hover:border-slate-400 hover:shadow-md rounded-lg p-6 w-72 transition-all group cursor-pointer text-left">
-              <div className="w-12 h-12 rounded-lg bg-slate-100 group-hover:bg-slate-200 flex items-center justify-center transition-colors">
-                <UploadCloud className="w-6 h-6 text-slate-700" />
-              </div>
-              <div>
-                <p className="font-bold text-slate-800 text-sm mb-1">Upload Existing Document</p>
-                <p className="text-slate-500 text-xs leading-relaxed">Import a <strong>TXT</strong>, <strong>DOCX</strong>, or <strong>PDF</strong> file. Content is rendered into the editor with corporate letterhead.</p>
-              </div>
-              <div className="mt-auto w-full flex items-center justify-center gap-1.5 bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-md group-hover:bg-slate-700 transition-colors">
-                <UploadCloud className="w-3.5 h-3.5" />
-                <span>Upload &amp; Import Content</span>
-              </div>
-              <input
-                type="file"
-                className="hidden"
-                accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-                onChange={async (e) => {
-                  setShowNewDocLanding(false);
-                  await handleDocxImport(e);
-                }}
-              />
-            </label>
-          </div>
-
-          {/* Company branding preview */}
-          <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-5 py-3 shadow-sm max-w-lg">
-            <img
-              src={selectedCompany.logoUrl}
-              alt={selectedCompany.name}
-              className="h-8 object-contain mix-blend-multiply"
-              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-            />
-            <div className="flex flex-col">
-              <span className="text-xs font-bold text-slate-800">{selectedCompany.name}</span>
-              <span className="text-[10px] text-slate-500">{selectedCompany.email} • {selectedCompany.website}</span>
+        {/* Structured Two-Path Workbench */}
+        <div className="flex-1 overflow-auto p-6 md:p-10">
+          <div className="max-w-4xl mx-auto space-y-5">
+            <div className="border-b border-slate-200 pb-4">
+              <h2 className="text-lg font-semibold text-slate-900 tracking-tight">Create or Import Document</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Select a corporate template or import an existing TXT, DOCX, or PDF file. Official letterhead for{' '}
+                <span className="font-medium text-slate-800">{selectedCompany.name}</span> will be bound automatically.
+              </p>
             </div>
-            <div className="ml-auto text-[10px] text-slate-400">Branding will be applied automatically</div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Path 1: Template Library */}
+              <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-slate-800">
+                    <LetterheadSheetIcon size={16} className="text-slate-600" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Path 01</span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-slate-900">Template Library</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Start with verified HR and legal templates including Offer Letters, Appointment Letters, and Asset Acknowledgments.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectTemplate(selectedTemplateId || 'asset_acknowledgment');
+                    setShowNewDocLanding(false);
+                  }}
+                  className="h-8 w-full flex items-center justify-center gap-1.5 bg-[#0F2942] hover:bg-[#0A1D30] text-white text-xs font-medium px-3.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F2942]/30"
+                >
+                  <PlusAddIcon size={14} />
+                  <span>Open Template Editor</span>
+                </button>
+              </div>
+
+              {/* Path 2: File Import */}
+              <label className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-5 cursor-pointer hover:border-slate-300 transition-colors">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-slate-800">
+                    <ImportTrayIcon size={16} className="text-slate-600" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Path 02</span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-slate-900">File Import (TXT, DOCX, PDF)</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Import an existing document from disk. Paragraphs and structure are parsed into the corporate letterhead editor.
+                  </p>
+                </div>
+                <div className="h-8 w-full flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-medium px-3.5 rounded-md transition-colors">
+                  <ImportTrayIcon size={14} />
+                  <span>Select File to Import</span>
+                </div>
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                  onChange={async (e) => {
+                    setShowNewDocLanding(false);
+                    await handleDocxImport(e);
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Active Entity Letterhead Strip */}
+            <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={selectedCompany.logoUrl}
+                  alt={selectedCompany.name}
+                  className="h-7 object-contain mix-blend-multiply shrink-0"
+                  onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 truncate">{selectedCompany.name}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{selectedCompany.email} • {selectedCompany.website}</div>
+                </div>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500 border border-slate-200 bg-slate-50 px-2 py-0.5 rounded">
+                Letterhead Bound
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -1007,7 +1125,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             </select>
           </div>
           <div className="flex items-center space-x-1 shrink-0">
-            <LayoutTemplate className="w-3.5 h-3.5 text-brand-900" />
+            <LetterheadSheetIcon className="w-3.5 h-3.5 text-brand-900" />
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Template:</span>
           </div>
 
@@ -1023,16 +1141,16 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
               </option>
             ))}
           </select>
-          
+
           <div className="w-px h-4 bg-slate-200 mx-0.5 hidden sm:block"></div>
-          
+
           <button
             onClick={() => docxUploadRef.current?.click()}
             disabled={isImporting}
             className="flex items-center gap-1 px-1.5 py-0.5 bg-slate-50 hover:bg-slate-100 text-brand-900 text-[11px] font-bold rounded border border-slate-200 shrink-0 disabled:opacity-50"
             title="Import TXT / DOCX / PDF into editor body (letterhead preserved)"
           >
-            <UploadCloud size={12} />
+            <ImportTrayIcon size={12} />
             <span>{isImporting ? 'Importing...' : 'Import'}</span>
           </button>
 
@@ -1046,11 +1164,10 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
 
           <button
             onClick={() => setShowVarDrawer(!showVarDrawer)}
-            className={`flex items-center space-x-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
-              showVarDrawer ? 'bg-slate-50 border-slate-300 text-brand-900' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-            }`}
+            className={`flex items-center space-x-1 text-[11px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${showVarDrawer ? 'bg-slate-50 border-slate-300 text-brand-900' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
           >
-            <SlidersHorizontal className="w-3 h-3 text-brand-900" />
+            <SettingsTuneIcon className="w-3 h-3 text-brand-900" />
             <span className="hidden lg:inline">Dynamic Fields ({variables.recipientName ? 'Active' : 'Fill'})</span>
             <span className="inline lg:hidden">Fields</span>
           </button>
@@ -1076,7 +1193,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             className="flex items-center space-x-1 text-[11px] font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-2 py-1 rounded-md shadow-xs active:scale-95 transition-all shrink-0"
             title="Save Document as Draft"
           >
-            <Save className="w-3 h-3 text-slate-600" />
+            <RibbonBookmarkIcon className="w-3 h-3 text-slate-600" />
             <span>Save Draft</span>
           </button>
 
@@ -1085,7 +1202,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             className="flex items-center space-x-1 text-[11px] font-bold bg-brand-900 hover:bg-brand-800 text-white px-2.5 py-1 rounded-md shadow-xs active:scale-95 transition-all shrink-0 ml-0.5"
             title="Request Signatures from Managing Director or Director"
           >
-            <Send className="w-3 h-3 text-white" />
+            <SendDispatchIcon className="w-3 h-3 text-white" />
             <span>Request Signature</span>
           </button>
 
@@ -1094,7 +1211,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             className="flex items-center space-x-1 text-[11px] font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-1.5 py-0.5 rounded active:scale-95 transition-all shrink-0"
             title="Direct Print Document"
           >
-            <Printer className="w-3 h-3 text-slate-600" />
+            <PrintDocIcon className="w-3 h-3 text-slate-600" />
           </button>
 
           <button
@@ -1103,7 +1220,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             className="flex items-center space-x-1 text-[11px] font-bold bg-brand-900 hover:bg-brand-800 text-white px-2 py-0.5 rounded shadow-sm active:scale-95 transition-all disabled:opacity-50 shrink-0 ml-1"
             title="Export PDF"
           >
-            <Download className="w-3 h-3" />
+            <ExportTrayIcon className="w-3 h-3" />
             <span>{isExporting ? 'Exporting...' : 'Export PDF'}</span>
           </button>
         </div>
@@ -1132,19 +1249,19 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
           </div>
           <div className="flex items-center space-x-1 shrink-0">
             <button onClick={applyDynamicVariables} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-2 py-1 rounded shadow-sm text-[11px] transition-colors flex items-center space-x-1">
-              <Check className="w-3 h-3" />
+              <CheckMarkIcon className="w-3 h-3" />
               <span className="hidden sm:inline">Apply to All</span>
             </button>
             <button onClick={() => setShowVarDrawer(false)} className="text-indigo-300 hover:text-white p-0.5">
-              <X className="w-3.5 h-3.5" />
+              <CloseCrossIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-            {/* ── Word-Style Ribbon Toolbar ── */}
+      {/* ── Word-Style Ribbon Toolbar ── */}
       <div className="bg-white border-b border-slate-300 flex flex-col shadow-sm z-10 w-full select-none">
-        
+
         {/* Ribbon Tabs */}
         <div className="flex items-center px-4 space-x-6 text-[12px] text-slate-600 border-b border-slate-200">
           {['Home', 'Insert', 'Layout', 'View'].map((tab) => (
@@ -1160,15 +1277,15 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
 
         {/* Ribbon Content */}
         <div className="px-3 py-2 flex items-center gap-4 text-[11px] text-slate-700 min-h-[50px] bg-slate-50/50">
-          
+
           {activeTab === 'Home' && (
             <>
-              
+
               {/* UNDO/REDO GROUP */}
               <div className="flex flex-col border-r border-slate-300 pr-4 h-full justify-center">
                 <div className="flex items-center space-x-1">
-                  <button onClick={() => execCmd('undo')} className="p-1 hover:bg-slate-200 rounded text-slate-700" title="Undo (Ctrl+Z)"><Undo className="w-4 h-4" /></button>
-                  <button onClick={() => execCmd('redo')} className="p-1 hover:bg-slate-200 rounded text-slate-700" title="Redo (Ctrl+Y)"><Redo className="w-4 h-4" /></button>
+                  <button onClick={() => execCmd('undo')} className="p-1 hover:bg-slate-200 rounded text-slate-700" title="Undo (Ctrl+Z)"><UndoIcon className="w-4 h-4" /></button>
+                  <button onClick={() => execCmd('redo')} className="p-1 hover:bg-slate-200 rounded text-slate-700" title="Redo (Ctrl+Y)"><RedoIcon className="w-4 h-4" /></button>
                 </div>
                 <div className="text-[9px] text-slate-400 mt-1 font-semibold text-center w-full">History</div>
               </div>
@@ -1196,26 +1313,26 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                   </select>
 
                   <div className="flex items-center border border-slate-300 rounded overflow-hidden">
-                    <button onMouseDown={(e) => e.preventDefault()} onClick={() => { const cur = parseInt(fontSize) || 11; handleFontSizeChange(`${Math.max(8, cur - 1)}pt`); }} className="p-0.5 hover:bg-slate-200 bg-white"><Minus className="w-2.5 h-2.5" /></button>
+                    <button onMouseDown={(e) => e.preventDefault()} onClick={() => { const cur = parseInt(fontSize) || 11; handleFontSizeChange(`${Math.max(8, cur - 1)}pt`); }} className="p-0.5 hover:bg-slate-200 bg-white"><MinusRemoveIcon className="w-2.5 h-2.5" /></button>
                     <div className="w-px h-3 bg-slate-300" />
-                    <button onMouseDown={(e) => e.preventDefault()} onClick={() => { const cur = parseInt(fontSize) || 11; handleFontSizeChange(`${Math.max(36, cur + 1)}pt`); }} className="p-0.5 hover:bg-slate-200 bg-white"><Plus className="w-2.5 h-2.5" /></button>
+                    <button onMouseDown={(e) => e.preventDefault()} onClick={() => { const cur = parseInt(fontSize) || 11; handleFontSizeChange(`${Math.max(36, cur + 1)}pt`); }} className="p-0.5 hover:bg-slate-200 bg-white"><PlusAddIcon className="w-2.5 h-2.5" /></button>
                   </div>
                 </div>
 
                 <div className="flex items-center space-x-1">
-                  <button onClick={() => execCmd('bold')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded font-bold" title="Bold (Ctrl+B)"><Bold className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('italic')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded italic" title="Italic (Ctrl+I)"><Italic className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('underline')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded underline" title="Underline (Ctrl+U)"><Underline className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('strikeThrough')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded line-through" title="Strikethrough"><Strikethrough className="w-3.5 h-3.5" /></button>
-                  
+                  <button onClick={() => execCmd('bold')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded font-bold" title="Bold (Ctrl+B)"><BoldIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('italic')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded italic" title="Italic (Ctrl+I)"><ItalicIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('underline')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded underline" title="Underline (Ctrl+U)"><UnderlineIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('strikeThrough')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded line-through" title="Strikethrough"><StrikeIcon className="w-3.5 h-3.5" /></button>
+
                   <div className="w-px h-3 bg-slate-300 mx-1" />
 
                   <div className="flex items-center space-x-0.5 px-0.5" title="Text Color">
-                    <Palette className="w-3.5 h-3.5 text-slate-500" />
+                    <PaletteColorIcon className="w-3.5 h-3.5 text-slate-500" />
                     <input type="color" value={textColor} onChange={(e) => handleTextColorChange(e.target.value)} className="w-4 h-4 cursor-pointer border-0 bg-transparent p-0" />
                   </div>
                   <div className="flex items-center space-x-0.5 px-0.5" title="Highlight Color">
-                    <Highlighter className="w-3.5 h-3.5 text-amber-500" />
+                    <HighlightPenIcon className="w-3.5 h-3.5 text-amber-500" />
                     <input type="color" value={highlightColor} onChange={(e) => handleHighlightColorChange(e.target.value)} className="w-4 h-4 cursor-pointer border-0 bg-transparent p-0" />
                   </div>
                 </div>
@@ -1225,27 +1342,33 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
               {/* PARAGRAPH GROUP */}
               <div className="flex flex-col border-r border-slate-300 pr-4">
                 <div className="flex items-center space-x-1 mb-1">
-                  <button onClick={() => execCmd('insertUnorderedList')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Bullet List"><List className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('insertOrderedList')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Numbered List"><ListOrdered className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('insertUnorderedList')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Bullet List"><ListBulletIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('insertOrderedList')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Numbered List"><ListNumberIcon className="w-3.5 h-3.5" /></button>
                   <div className="w-px h-3 bg-slate-300 mx-1" />
-                  <button onClick={() => execCmd('outdent')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Decrease Indent"><Outdent className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('indent')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Increase Indent"><Indent className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('outdent')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Decrease Indent"><IndentLessIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('indent')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Increase Indent"><IndentMoreIcon className="w-3.5 h-3.5" /></button>
                 </div>
                 <div className="flex items-center space-x-1">
-                  <button onClick={() => execCmd('justifyLeft')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Align Left"><AlignLeft className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('justifyCenter')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Center"><AlignCenter className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('justifyRight')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Align Right"><AlignRight className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => execCmd('justifyFull')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Justify"><AlignJustify className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('justifyLeft')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Align Left"><AlignLeftIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('justifyCenter')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Center"><AlignCenterIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('justifyRight')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Align Right"><AlignRightIcon className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => execCmd('justifyFull')} onMouseDown={(e) => e.preventDefault()} className="p-1 hover:bg-slate-200 rounded" title="Justify"><AlignJustifyIcon className="w-3.5 h-3.5" /></button>
                 </div>
                 <div className="text-[9px] text-slate-400 mt-0.5 font-semibold text-center w-full">Paragraph</div>
               </div>
 
               {/* EDITING GROUP */}
               <div className="flex flex-col border-r border-slate-300 pr-4 h-full justify-center pl-4">
-                <button onClick={() => setShowFindReplace(!showFindReplace)} className={`flex flex-col items-center p-1 rounded min-w-[48px] ${showFindReplace ? 'bg-indigo-100 text-indigo-700' : 'hover:bg-slate-200'}`} title="Find and Replace (Ctrl+F)">
-                  <Search className="w-5 h-5 mb-0.5" />
-                  <span>Find</span>
-                </button>
+                <div className="flex items-center space-x-1">
+                  <button onClick={() => setShowFindReplace(!showFindReplace)} className={`flex flex-col items-center p-1 rounded min-w-[48px] ${showFindReplace ? 'bg-indigo-100 text-indigo-700' : 'hover:bg-slate-200'}`} title="Find and Replace (Ctrl+F)">
+                    <SearchGlassIcon className="w-5 h-5 mb-0.5" />
+                    <span>Find</span>
+                  </button>
+                  <button onMouseDown={(e) => e.preventDefault()} onClick={() => selectAllInPage(activePageIndex)} className="flex flex-col items-center p-1 rounded min-w-[52px] hover:bg-slate-200" title="Select All Content on Page (Ctrl+A)">
+                    <CheckMarkIcon className="w-5 h-5 mb-0.5 text-brand-900" />
+                    <span>Select All</span>
+                  </button>
+                </div>
                 <div className="text-[9px] text-slate-400 mt-1 font-semibold text-center w-full">Editing</div>
               </div>
             </>
@@ -1257,21 +1380,21 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
               <div className="flex flex-col border-r border-slate-300 pr-4 h-full justify-center">
                 <div className="flex items-center space-x-2">
                   <button onClick={insertTable} onMouseDown={(e) => e.preventDefault()} className="flex flex-col items-center p-1 hover:bg-slate-200 rounded min-w-[48px]" title="Insert Table">
-                    <Table className="w-5 h-5 text-blue-600 mb-0.5" />
+                    <TableGridIcon className="w-5 h-5 text-blue-600 mb-0.5" />
                     <span>Table</span>
                   </button>
                   <div className="w-px h-6 bg-slate-300 mx-1" />
                   <button onClick={() => docxUploadRef.current?.click()} onMouseDown={(e) => e.preventDefault()} className="flex flex-col items-center p-1 hover:bg-slate-200 rounded min-w-[48px]" title="Import Document">
-                    <FileUp className="w-5 h-5 text-brand-900 mb-0.5" />
+                    <WordDocImportIcon className="w-5 h-5 text-brand-900 mb-0.5" />
                     <span>Word</span>
                   </button>
                   <div className="w-px h-6 bg-slate-300 mx-1" />
                   <button onClick={() => fileUploadRef.current?.click()} onMouseDown={(e) => e.preventDefault()} className="flex flex-col items-center p-1 hover:bg-slate-200 rounded min-w-[48px]" title="Upload Signature Image">
-                    <FileText className="w-5 h-5 text-purple-600 mb-0.5" />
+                    <DraftsFolioIcon className="w-5 h-5 text-sky-700 mb-0.5" />
                     <span>Signature</span>
                   </button>
                   <button onClick={addDateStamp} onMouseDown={(e) => e.preventDefault()} className="flex flex-col items-center p-1 hover:bg-slate-200 rounded min-w-[48px]" title="Add Verified Date Stamp Overlay">
-                    <Check className="w-5 h-5 text-emerald-600 mb-0.5" />
+                    <CheckMarkIcon className="w-5 h-5 text-emerald-600 mb-0.5" />
                     <span>Stamp</span>
                   </button>
                 </div>
@@ -1325,7 +1448,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                     setIsDirty(true);
                   }
                 }} onMouseDown={(e) => e.preventDefault()} className="flex items-center space-x-1.5 px-3 py-1.5 hover:bg-red-100 text-red-600 rounded border border-red-200 bg-red-50" title="Clear Entire Document">
-                  <Trash2 className="w-4 h-4 text-red-500" />
+                  <TrashDiscardIcon className="w-4 h-4 text-red-500" />
                   <span className="font-bold">Clear Document</span>
                 </button>
               </div>
@@ -1339,8 +1462,8 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
       {showFindReplace && (
         <div className="absolute top-32 right-8 w-72 bg-white rounded-lg shadow-2xl border border-slate-300 z-40 flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="bg-slate-100 border-b border-slate-300 px-3 py-2 flex items-center justify-between">
-            <span className="font-bold text-xs text-slate-700 flex items-center gap-1.5"><Search className="w-3.5 h-3.5"/> Find and Replace</span>
-            <button onClick={() => setShowFindReplace(false)} className="text-slate-500 hover:text-slate-800"><X className="w-4 h-4"/></button>
+            <span className="font-bold text-xs text-slate-700 flex items-center gap-1.5"><SearchGlassIcon className="w-3.5 h-3.5" /> Find and Replace</span>
+            <button onClick={() => setShowFindReplace(false)} className="text-slate-500 hover:text-slate-800"><CloseCrossIcon className="w-4 h-4" /></button>
           </div>
           <div className="p-4 space-y-3 text-xs">
             <div>
@@ -1359,22 +1482,22 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         </div>
       )}
 
-                {/* Document import — TXT, DOCX, PDF → imports content into editor body */}
-                <input type="file" ref={docxUploadRef} accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={handleDocxImport} className="hidden" />
-                {/* Signature image upload */}
-                <input ref={fileUploadRef} type="file" accept="image/png, image/jpeg" onChange={handleSignatureUpload} className="hidden" />
+      {/* Document import — TXT, DOCX, PDF → imports content into editor body */}
+      <input type="file" ref={docxUploadRef} accept=".pdf,.doc,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={handleDocxImport} className="hidden" />
+      {/* Signature image upload */}
+      <input ref={fileUploadRef} type="file" accept="image/png, image/jpeg" onChange={handleSignatureUpload} className="hidden" />
 
-{/* ── Status Toast ── */}
+      {/* ── Status Toast ── */}
       {statusMessage && (
         <div className="fixed bottom-6 right-6 bg-brand-900 text-white text-xs px-4 py-2.5 rounded-lg shadow-xl flex items-center space-x-2 z-50 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <Check className="w-4 h-4 text-emerald-400" />
+          <CheckMarkIcon className="w-4 h-4 text-emerald-400" />
           <span>{statusMessage}</span>
         </div>
       )}
 
       {/* ── Main Multi-Page A4 Canvas Area ── */}
       <div className="flex-1 overflow-auto p-6 flex flex-col items-center gap-8 bg-[#e8ecf2] min-w-0">
-        
+
         {/* ── Visual Horizontal Ruler ── */}
         <div className="w-[794px] h-6 bg-white border border-slate-300 mb-4 sticky top-0 z-20 shadow-sm flex no-print">
           {/* Left Margin (44px) */}
@@ -1390,20 +1513,20 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
         {pages.map((pageContent, pageIdx) => {
           const isPageActive = activePageIndex === pageIdx;
           const pageStamps = stamps.filter(s => s.pageIndex === pageIdx);
+          const hideLetterheadChrome = isUploadedDoc || pageContent.includes('uploaded-doc-page');
 
           return (
             <div
               key={pageIdx}
               onClick={() => setActivePageIndex(pageIdx)}
-              className={`flex flex-col items-center transition-all ${
-                isPageActive ? 'ring-2 ring-indigo-400/50 rounded-sm' : 'opacity-95 hover:opacity-100'
-              }`}
+              className={`flex flex-col items-center transition-all ${isPageActive ? 'ring-2 ring-indigo-400/50 rounded-sm' : 'opacity-95 hover:opacity-100'
+                }`}
             >
               {/* Page Control Bar */}
               <div className="w-[794px] mb-2 flex items-center justify-between text-xs text-slate-500 px-2 no-print">
                 <div className="flex items-center space-x-2">
                   <span className="font-bold bg-white text-slate-800 border border-slate-300 px-2.5 py-0.5 rounded shadow-sm inline-flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    <DraftsFolioIcon className="w-3.5 h-3.5 text-slate-500" />
                     <span>Page {pageIdx + 1} of {pages.length}</span>
                   </span>
                   {pageIdx === 0 && <span className="text-[11px] text-brand-900 font-medium">Official {selectedCompany.name} Letterhead</span>}
@@ -1415,7 +1538,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                     className="flex items-center space-x-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded text-[11px] shadow-sm"
                     title="Move excess/bottom content to the next page"
                   >
-                    <ArrowDown className="w-3 h-3 text-brand-900" />
+                    <ArrowDownIcon className="w-3 h-3 text-brand-900" />
                     <span>Split Overflow</span>
                   </button>
 
@@ -1424,7 +1547,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                     className="flex items-center space-x-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded text-[11px] shadow-sm"
                     title="Insert a blank page directly after this page"
                   >
-                    <Plus className="w-3 h-3 text-emerald-600" />
+                    <PlusAddIcon className="w-3 h-3 text-emerald-600" />
                     <span>Insert Page After</span>
                   </button>
 
@@ -1434,7 +1557,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                       className="p-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded"
                       title="Move Page Up"
                     >
-                      <ArrowUp className="w-3 h-3" />
+                      <ArrowUpIcon className="w-3 h-3" />
                     </button>
                   )}
 
@@ -1444,7 +1567,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                       className="p-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded"
                       title="Move Page Down"
                     >
-                      <ArrowDown className="w-3 h-3" />
+                      <ArrowDownIcon className="w-3 h-3" />
                     </button>
                   )}
 
@@ -1454,7 +1577,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                       className="p-1 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded"
                       title="Delete this page"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <TrashDiscardIcon className="w-3 h-3" />
                     </button>
                   )}
                 </div>
@@ -1470,7 +1593,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                 className="w-[794px] min-h-[1123px] bg-white shadow-2xl border border-slate-300 relative flex flex-col justify-between box-border text-[#1e293b] overflow-hidden"
               >
                 {/* ── Top Header / Headpad (Page 1: Full Letterhead Header, Later Pages: Header Band) ── */}
-                {showHeadpad && (
+                {showHeadpad && !hideLetterheadChrome && (
                   <div className="w-full shrink-0">
                     {pageIdx === 0 || headpadOnAllPages ? (
                       /* Page 1: Official Company Header from Letterhead.pdf */
@@ -1483,14 +1606,31 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                         />
                       </div>
                     ) : (
-                      /* Subsequent Pages: Neat Header Band */
+                      /* Subsequent Pages: Neat Inline-Editable Header Band */
                       <div className="px-10 pt-6 pb-2 border-b border-slate-300 flex items-center justify-between text-[10px] text-slate-500">
-                        <div className="flex items-center space-x-2">
-                          <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="h-[20px] object-contain" />
-                          <span className="font-semibold text-slate-700">{documentTitle}</span>
+                        <div className="flex items-center space-x-2 min-w-0 flex-1 mr-4">
+                          <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="h-[20px] object-contain shrink-0" />
+                          <input
+                            type="text"
+                            value={documentTitle}
+                            onChange={(e) => { setDocumentTitle(e.target.value); setIsDirty(true); }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-semibold text-slate-700 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 outline-none px-1 py-0.5 w-full max-w-[260px] truncate"
+                            title="Click to rename document"
+                          />
                         </div>
-                        <div className="flex items-center space-x-4">
-                          <span>Ref: {variables.refNo || `DOC/${new Date().getFullYear()}/01`}</span>
+                        <div className="flex items-center space-x-4 shrink-0">
+                          <label className="flex items-center gap-1">
+                            <span>Ref:</span>
+                            <input
+                              type="text"
+                              value={variables.refNo || `DOC/${new Date().getFullYear()}/01`}
+                              onChange={(e) => { setVariables(v => ({ ...v, refNo: e.target.value })); setIsDirty(true); }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 outline-none text-slate-600 px-0.5 w-28"
+                              title="Click to edit reference number"
+                            />
+                          </label>
                           <span className="font-bold text-slate-800">Page {pageIdx + 1} of {pages.length}</span>
                         </div>
                       </div>
@@ -1501,15 +1641,23 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                 {/* ── Document Body Content for this Page ── */}
                 <div
                   ref={el => { editorRefs.current[pageIdx] = el; }}
-                  contentEditable
+                  contentEditable={!hideLetterheadChrome}
                   suppressContentEditableWarning
                   onInput={() => handlePageInput(pageIdx)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      selectAllInPage(pageIdx);
+                    }
+                  }}
                   style={{ fontSize: fontSize, "--theme-color": selectedCompany.themeColor } as any}
-                  className="flex-1 outline-none text-[#1e293b] leading-normal font-normal min-h-[700px] cursor-text px-12 py-8"
+                  className={`flex-1 outline-none text-[#1e293b] leading-normal font-normal min-h-[700px] select-text ${hideLetterheadChrome ? 'p-0 cursor-default' : 'cursor-text px-12 py-8'
+                    }`}
                 />
 
                 {/* ── Official Letterhead Footer Matching Letterhead.pdf ── */}
-                {showFooter && (
+                {showFooter && !hideLetterheadChrome && (
                   <div className="select-none mt-auto w-full shrink-0">
                     <img
                       src={selectedCompany.footerImageUrl}
@@ -1561,21 +1709,21 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                             className="hover:text-cyan-300 p-0.5"
                             title="Rotate Left"
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            <RotateLeftIcon className="w-3 h-3" />
                           </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); updateSelectedStamp('rotation', (stamp.rotation + 15) % 360); }}
                             className="hover:text-cyan-300 p-0.5"
                             title="Rotate Right"
                           >
-                            <RotateCw className="w-3 h-3" />
+                            <RotateRightIcon className="w-3 h-3" />
                           </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); removeSelectedStamp(); }}
                             className="hover:text-red-400 p-0.5 ml-1"
                             title="Delete Stamp"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <TrashDiscardIcon className="w-3 h-3" />
                           </button>
                         </div>
                       )}
@@ -1595,7 +1743,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
             onClick={() => addNewPage(pages.length - 1)}
             className="flex items-center space-x-2 bg-white hover:bg-slate-50 text-brand-900 font-bold px-5 py-2.5 rounded-lg border-2 border-dashed border-slate-300 shadow-sm hover:shadow active:scale-95 transition-all text-xs"
           >
-            <Plus className="w-4 h-4" />
+            <PlusAddIcon className="w-4 h-4" />
             <span>+ Add Next A4 Page</span>
           </button>
           <p className="text-[11px] text-slate-500">Document currently contains {pages.length} standard A4 page{pages.length > 1 ? 's' : ''}</p>
@@ -1608,11 +1756,11 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="bg-[#1a2b49] text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <PenTool className="w-4 h-4 text-cyan-300" />
+                <SigningPenIcon className="w-4 h-4 text-cyan-300" />
                 <h3 className="text-sm font-bold">Draw Handwritten Signature (Page {activePageIndex + 1})</h3>
               </div>
               <button onClick={() => setDrawModalOpen(false)} className="text-slate-300 hover:text-white">
-                <X className="w-4 h-4" />
+                <CloseCrossIcon className="w-4 h-4" />
               </button>
             </div>
 
@@ -1645,7 +1793,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                   }}
                   className="text-xs font-semibold text-slate-600 hover:text-red-600 flex items-center space-x-1"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateLeftIcon className="w-3.5 h-3.5" />
                   <span>Clear Pad</span>
                 </button>
 
@@ -1674,14 +1822,14 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
           <div className="bg-white rounded-lg border border-slate-200 shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center space-x-2">
-                <Send className="w-5 h-5 text-brand-900" />
+                <SendDispatchIcon className="w-5 h-5 text-brand-900" />
                 <h3 className="text-base font-bold text-slate-900">Request Signatures</h3>
               </div>
               <button
                 onClick={() => setShowRequestSigModal(false)}
                 className="text-slate-400 hover:text-slate-600 p-1 rounded-md transition-colors"
               >
-                <X className="w-5 h-5" />
+                <CloseCrossIcon className="w-5 h-5" />
               </button>
             </div>
 
@@ -1800,7 +1948,7 @@ export const DocumentBuilder: React.FC<DocumentBuilderProps> = ({
                 }}
                 className="text-xs font-bold px-4 py-1.5 rounded bg-brand-900 hover:bg-brand-800 text-white disabled:opacity-50 flex items-center space-x-1.5 shadow-sm"
               >
-                <Send className="w-3 h-3" />
+                <SendDispatchIcon className="w-3 h-3" />
                 <span>{isSendingSigRequest ? 'Sending...' : 'Send Request'}</span>
               </button>
             </div>
